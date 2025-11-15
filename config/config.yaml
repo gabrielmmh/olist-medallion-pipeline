@@ -1,0 +1,109 @@
+# ========================================
+# Olist E-Commerce Pipeline Configuration
+# ========================================
+
+project:
+  name: "olist-ecommerce-pipeline"
+  version: "1.0.0"
+  description: "Data Engineering Pipeline for Brazilian E-Commerce Analytics"
+  environment: "development"  # development, staging, production
+
+# Database Configuration
+database:
+  bronze:
+    schema: "bronze"
+    description: "Raw data layer (unchanged from source)"
+  silver:
+    schema: "silver"
+    description: "Clean and validated data layer"
+  gold:
+    schema: "gold"
+    description: "Business-ready dimensional model layer"
+
+# Pipeline Configuration
+pipeline:
+  name: "olist_pipeline"
+  schedule: "0 6 * * *"  # Daily at 6 AM (cron format)
+  max_retries: 3
+  retry_delay_seconds: 300  # 5 minutes
+  timeout_seconds: 3600     # 1 hour
+
+# Data Sources
+data_sources:
+  olist_raw:
+    path: "data/raw"
+    format: "csv"
+    encoding: "utf-8"
+    files:
+      - "olist_customers_dataset.csv"
+      - "olist_geolocation_dataset.csv"
+      - "olist_order_items_dataset.csv"
+      - "olist_order_payments_dataset.csv"
+      - "olist_order_reviews_dataset.csv"
+      - "olist_orders_dataset.csv"
+      - "olist_products_dataset.csv"
+      - "olist_sellers_dataset.csv"
+      - "product_category_name_translation.csv"
+
+# Data Quality Rules
+data_quality:
+  required_columns:
+    orders:
+      - "order_id"
+      - "customer_id"
+      - "order_status"
+      - "order_purchase_timestamp"
+    order_items:
+      - "order_id"
+      - "product_id"
+      - "seller_id"
+      - "price"
+    customers:
+      - "customer_id"
+      - "customer_unique_id"
+      - "customer_zip_code_prefix"
+
+  null_tolerance:
+    strict: 0.0      # 0% nulls allowed
+    moderate: 0.05   # 5% nulls allowed
+    relaxed: 0.10    # 10% nulls allowed
+
+# Logging Configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "json"  # json or text
+  output:
+    console: true
+    file: true
+    file_path: "logs/pipeline.log"
+  rotation:
+    max_bytes: 10485760  # 10 MB
+    backup_count: 5
+
+# Metrics Configuration
+metrics:
+  enabled: true
+  port: 8000
+  path: "/metrics"
+  collectors:
+    - "records_processed"
+    - "execution_time"
+    - "error_rate"
+    - "data_quality_score"
+
+# Alerting (Future Implementation)
+alerting:
+  enabled: false
+  channels:
+    - "email"
+    - "slack"
+  thresholds:
+    error_rate: 0.05  # Alert if > 5% errors
+    execution_time: 7200  # Alert if > 2 hours
+
+# Performance Tuning
+performance:
+  batch_size: 10000
+  parallel_workers: 4
+  connection_pool_size: 10
+  query_timeout: 300  # 5 minutes

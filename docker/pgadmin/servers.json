@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Olist PostgreSQL",
+      "Group": "Olist E-Commerce",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "olist_db",
+      "Username": "olist",
+      "SSLMode": "prefer",
+      "Comment": "Olist E-Commerce Database - Bronze, Silver, Gold schemas"
+    }
+  }
+}

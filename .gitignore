@@ -1,0 +1,59 @@
+# ========================================
+# .gitignore - Olist E-Commerce Pipeline
+# ========================================
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv/
+.coverage
+.pytest_cache/
+*.egg-info/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+.ipynb
+
+# Environments
+.env
+.env.local
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+
+# Data files (keep structure, ignore CSVs)
+data/raw/*.csv
+data/processed/
+*.csv
+*.parquet
+
+# Docker volumes
+postgres-data/
+prefect-data/
+prometheus-data/
+grafana-data/
+
+# Claude
+.claude/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
