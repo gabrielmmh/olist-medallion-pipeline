@@ -89,7 +89,7 @@ make test
 | Bronze | 549.874 | ~25s |
 | Silver | 549.863 | ~45s |
 | Gold | 253.385 | ~10s |
-| Testes | 95/95 (100%) | - |
+| Testes | 96/96 (100%) | - |
 
 ---
 
@@ -319,7 +319,7 @@ make clean     # Remover arquivos temporários
 | Total de registros processados | ~2.35M |
 | Tempo total de execução | ~100s |
 | Throughput | ~24.7K registros/s |
-| Cobertura de testes | 100% (95/95) |
+| Cobertura de testes | 100% (96/96) |
 
 ---
 
