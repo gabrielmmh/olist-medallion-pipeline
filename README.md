@@ -1,179 +1,198 @@
-# 🛒 Olist E-Commerce Data Pipeline
+# Olist E-Commerce Data Pipeline
 
-End-to-end **data engineering pipeline** implementing the **Medallion Architecture** (Bronze → Silver → Gold) for analyzing Brazilian e-commerce data.
+Pipeline de engenharia de dados implementando a **Arquitetura Medallion** (Bronze → Silver → Gold) para análise de dados de e-commerce brasileiro.
 
-**Dataset:** [Brazilian E-Commerce by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) — 100k+ orders (≈121 MB)
+**Dataset:** [Brazilian E-Commerce by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) — 100k+ pedidos (~121 MB)
 
 ---
 
-## 🧱 Architecture
+## Arquitetura
 
 ```
 ┌─────────────┐      ┌─────────────┐      ┌─────────────┐
 │   BRONZE    │ ───> │   SILVER    │ ───> │    GOLD     │
-│  Raw Data   │      │  Cleaned    │      │ Dimensional │
+│  Raw Data   │      │   Limpos    │      │ Dimensional │
 └─────────────┘      └─────────────┘      └─────────────┘
       ↓                     ↓                     ↓
-  Ingestion           Transformation         Star Schema
-  549K records         190K records          253K records
+  Ingestão            Transformação          Star Schema
+  549K registros       190K registros        253K registros
 ```
 
-**Gold Layer (Star Schema)**  
-- **Fact Table:** `fact_sales` (111 K records)  
-- **Dimensions:** `customer`, `product`, `seller`, `date`, `location`, `payment_type`
+**Camada Gold (Star Schema)**
+- **Tabela Fato:** `fact_sales` (~112K registros)
+- **Dimensões:** `customer`, `product`, `seller`, `date`, `location`, `payment_type`
 
 ---
 
-## ⚙️ Tech Stack
+## Stack Tecnológica
 
-| Component | Tool |
-|------------|------|
-| **Database** | PostgreSQL 16 |
-| **Orchestration** | Prefect 2.14 |
-| **Monitoring** | Prometheus + Grafana |
-| **Language** | Python 3.11 |
-| **Containerization** | Docker Compose |
+| Componente | Ferramenta |
+|------------|------------|
+| **Banco de Dados** | PostgreSQL 16 |
+| **Orquestração** | Prefect 2.14 |
+| **Monitoramento** | Prometheus + Grafana |
+| **Linguagem** | Python 3.11 |
+| **Mensageria** | RabbitMQ 3.13 |
+| **Containers** | Docker Compose |
 
 ---
 
-## 🧩 Prerequisites
+## Pré-requisitos
 
-- Docker & Docker Compose  
-- Git  
-- Kaggle API (for dataset download)  
-- Make (native on Linux/macOS, Git Bash on Windows)
+- Docker & Docker Compose
+- Git
+- Kaggle API (para download do dataset)
+- Make (nativo no Linux/macOS, Git Bash no Windows)
 
-### Setup Kaggle API
+### Configurar Kaggle API
 
-1. Create an account at [kaggle.com](https://www.kaggle.com)  
-2. Go to **Settings → API → Create New API Token**  
-3. Place `kaggle.json` at:  
-   - **Linux/macOS:** `~/.kaggle/kaggle.json`  
+1. Crie uma conta em [kaggle.com](https://www.kaggle.com)
+2. Vá em **Settings → API → Create New API Token**
+3. Coloque o `kaggle.json` em:
+   - **Linux/macOS:** `~/.kaggle/kaggle.json`
    - **Windows:** `C:\Users\<username>\.kaggle\kaggle.json`
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
-# 1. Clone repository
+# 1. Clonar repositório
 git clone <repository-url>
 cd 25-2-dataeng-project-rodonk
 
-# 2. Download dataset
+# 2. Baixar dataset
 mkdir -p data/raw && cd data/raw
 kaggle datasets download olistbr/brazilian-ecommerce
 unzip brazilian-ecommerce.zip && rm brazilian-ecommerce.zip
 cd ../..
 
-# 3. Setup environment
+# 3. Configurar ambiente
+cp .env.example .env
 make setup
 
-# 4. Start services
+# 4. Iniciar serviços
 make up
 
-# 5. Initialize database and run pipeline
+# 5. Inicializar banco e executar pipeline
 make fresh-start
 make pipeline
 
-# 6. Run tests
+# 6. Executar testes
 make test
 ```
 
-**Expected Results**
+**Resultados Esperados**
 
-| Layer | Records | Runtime |
-|--------|----------|----------|
-| Bronze | 549 874 | ~30 s |
-| Silver | 190 863 | ~58 s |
-| Gold | 253 385 | ~12 s |
-| Tests | ✅ 95/95 passing (100%) |
+| Camada | Registros | Tempo |
+|--------|-----------|-------|
+| Bronze | 549.874 | ~30s |
+| Silver | 190.863 | ~58s |
+| Gold | 253.295 | ~12s |
+| Testes | 95/95 (100%) | - |
 
 ---
 
-## 🧰 Commands
+## Comandos
 
-### Essential
+### Essenciais
 ```bash
-make help           # Show all available commands
-make up             # Start all services
-make down           # Stop all services
-make pipeline       # Run complete pipeline (Bronze → Silver → Gold)
-make test           # Run all tests
+make help           # Mostrar todos os comandos
+make up             # Iniciar todos os serviços
+make down           # Parar todos os serviços
+make pipeline       # Executar pipeline completo (Bronze → Silver → Gold)
+make test           # Executar todos os testes
 ```
 
-### Database
+### Banco de Dados
 ```bash
-make db-shell       # Open PostgreSQL shell
-make db-reset       # Reset database (⚠ deletes all data)
-make create-tables  # Create all tables (Bronze, Silver, Gold)
+make db-shell       # Abrir shell do PostgreSQL
+make db-reset       # Resetar banco (apaga todos os dados)
+make create-tables  # Criar todas as tabelas (Bronze, Silver, Gold)
 ```
 
 ### Pipeline
 ```bash
-make bronze         # Run Bronze layer only
-make silver         # Run Silver layer only
-make gold           # Run Gold layer only
-make shell          # Open shell in pipeline container
+make bronze         # Executar apenas camada Bronze
+make silver         # Executar apenas camada Silver
+make gold           # Executar apenas camada Gold
+make shell          # Abrir shell no container do pipeline
 ```
 
-### Development
+### Desenvolvimento
 ```bash
-make lint           # Run linter
-make format         # Format code with Black
-make clean          # Remove temporary files
+make lint           # Executar linter
+make format         # Formatar código com Black
+make clean          # Remover arquivos temporários
 ```
 
 ### Workflows
 ```bash
-make fresh-start    # Restart services + reset DB + create tables
-make run-all        # Full workflow: reset DB → pipeline → tests
+make fresh-start    # Reiniciar serviços + resetar DB + criar tabelas
+make run-all        # Workflow completo: reset DB → pipeline → testes
 ```
 
 ---
 
-## 🌐 Access Services
+## Acessar Serviços
 
-| Service | URL | Credentials |
-|----------|-----|-------------|
-| **Prefect UI** | [http://localhost:4200](http://localhost:4200) | — |
-| **Grafana** | [http://localhost:3000](http://localhost:3000) | `admin` / `admin123` |
-| **Prometheus** | [http://localhost:9090](http://localhost:9090) | — |
-| **PostgreSQL** | `localhost:5432` | `olist` / `olist123` |
+| Serviço | URL | Credenciais |
+|---------|-----|-------------|
+| **Prefect UI** | http://localhost:4200 | — |
+| **Grafana** | http://localhost:3000 | `admin` / `admin123` |
+| **Prometheus** | http://localhost:9090 | — |
+| **RabbitMQ** | http://localhost:15672 | `olist` / `olist123` |
+| **PostgreSQL** | localhost:5432 | `olist` / `olist123` |
 
 ---
 
-## 📂 Project Structure
+## Dashboards Grafana
+
+O projeto inclui 4 dashboards para monitoramento:
+
+1. **Platform Observability** - Métricas do pipeline (latência, erros, throughput)
+2. **Executive Business Intelligence** - KPIs de negócio (GMV, pedidos, clientes)
+3. **Data Quality & Observability** - Qualidade dos dados (rejeições, validações)
+4. **Revenue & Growth Analytics** - Análise de receita e crescimento
+
+### Acessar Dashboards
+1. Abra http://localhost:3000
+2. Login: `admin` / `admin123`
+3. Navegue para **Dashboards → Browse → Olist E-Commerce**
+
+---
+
+## Estrutura do Projeto
 
 ```
 .
 ├── src/
-│   ├── ingestion/          # Bronze layer
-│   ├── transformation/     # Silver layer
-│   ├── modeling/           # Gold layer
-│   └── orchestration/      # Pipeline orchestration
-├── sql/                    # SQL schema definitions
-├── tests/                  # Unit & integration tests
-├── docker/                 # Prometheus & Grafana configs
-├── data/raw/               # Raw CSVs (Kaggle dataset)
-├── docs/                   # Additional documentation
-├── docker-compose.yml      # Service configuration
-├── Makefile                # Command shortcuts
-└── README.md               # This file
+│   ├── ingestion/          # Camada Bronze
+│   ├── transformation/     # Camada Silver
+│   ├── modeling/           # Camada Gold
+│   └── orchestration/      # Orquestração do pipeline
+├── sql/                    # Definições de schema SQL
+├── tests/                  # Testes unitários e de integração
+├── docker/                 # Configs do Prometheus e Grafana
+├── data/raw/               # CSVs brutos (dataset Kaggle)
+├── docs/                   # Documentação adicional
+├── docker-compose.yml      # Configuração dos serviços
+├── Makefile                # Atalhos de comandos
+└── README.md               # Este arquivo
 ```
 
 ---
 
-## 🏃 Running the Pipeline
+## Executar Pipeline
 
-> **Important:** Always reset the database before running to avoid duplicate key errors.
+> **Importante:** Sempre resete o banco antes de executar para evitar erros de chave duplicada.
 
 ```bash
-# Recommended
+# Recomendado
 make fresh-start
 make pipeline
 
-# Manual alternative
+# Alternativa manual
 make db-reset
 make create-tables
 make pipeline
@@ -181,93 +200,72 @@ make pipeline
 
 ---
 
-## 🔍 Data Verification
+## Verificar Dados
 
 ```sql
--- Connect to DB
+-- Conectar ao banco
 make db-shell
 
--- Check record counts
-SELECT 'bronze' AS layer, COUNT(*) FROM bronze.raw_orders
+-- Verificar contagens por camada
+SELECT 'bronze' AS camada, COUNT(*) FROM bronze.raw_orders
 UNION ALL
 SELECT 'silver', COUNT(*) FROM silver.orders
 UNION ALL
 SELECT 'gold', COUNT(*) FROM gold.fact_sales;
 ```
 
-**Expected Output**
+**Saída Esperada**
 ```
- layer  |  count
+ camada |  count
 --------+---------
- bronze |  99,441
- silver |  98,666
- gold   | 111,735
+ bronze |  99.441
+ silver |  98.666
+ gold   | 111.735
 ```
 
 ---
 
-## 📊 SQL Optimization
+## Otimização SQL
 
-The pipeline includes **8 analytical queries** with strategic indexing for optimal performance.
+O pipeline inclui **8 queries analíticas** com indexação estratégica para performance otimizada.
 
-### Performance Improvements
+### Melhorias de Performance
 
-| Query | Before | After | Improvement |
-|-------|--------|-------|-------------|
-| Monthly GMV Trend | ~500ms | ~50ms | **90%** |
-| Category x Region | ~1200ms | ~200ms | **83%** |
-| Top Sellers | ~800ms | ~100ms | **88%** |
-| Late Deliveries | ~600ms | ~80ms | **87%** |
-| Customer CLV | ~1000ms | ~150ms | **85%** |
-| Payment Methods | ~400ms | ~60ms | **85%** |
-| Review Analysis | ~500ms | ~70ms | **86%** |
-| Delivery Performance | ~700ms | ~120ms | **83%** |
+| Query | Antes | Depois | Melhoria |
+|-------|-------|--------|----------|
+| GMV Mensal | ~500ms | ~50ms | **90%** |
+| Categoria x Região | ~1200ms | ~200ms | **83%** |
+| Top Vendedores | ~800ms | ~100ms | **88%** |
+| Entregas Atrasadas | ~600ms | ~80ms | **87%** |
+| CLV do Cliente | ~1000ms | ~150ms | **85%** |
+| Métodos de Pagamento | ~400ms | ~60ms | **85%** |
+| Análise de Reviews | ~500ms | ~70ms | **86%** |
+| Performance de Entrega | ~700ms | ~120ms | **83%** |
 
-**Average: 86% faster** 🚀
+**Média: 86% mais rápido**
 
-### Strategic Indexes Added
+### Índices Estratégicos
 
-- **3 Covering Indexes** (INCLUDE clause for index-only scans)
-- **3 Partial Indexes** (WHERE clause for filtered subsets)
-- **2 Composite Indexes** (multi-column for complex queries)
+- **3 Covering Indexes** (cláusula INCLUDE para index-only scans)
+- **3 Partial Indexes** (cláusula WHERE para subconjuntos filtrados)
+- **2 Composite Indexes** (multi-coluna para queries complexas)
 
-### Run Analytical Queries
-
-```bash
-# Test query performance
-docker-compose exec postgres psql -U olist -d olist_db \
-  -f sql/test_queries_performance.sql
-
-# View analytical queries
-cat sql/analytical_queries.sql
-
-# Create materialized views (optional)
-docker-compose exec postgres psql -U olist -d olist_db \
-  -f sql/materialized_views.sql
-```
-
-### Documentation
-
-See [SQL_OPTIMIZATION.md](docs/SQL_OPTIMIZATION.md) for:
-- Complete EXPLAIN ANALYZE results
-- Index design rationale
-- Query optimization strategies
-- Materialized views documentation
+Ver documentação completa em [docs/OTIMIZACAO_SQL.md](docs/OTIMIZACAO_SQL.md).
 
 ---
 
-## 🧩 Troubleshooting
+## Troubleshooting
 
-### ❌ Duplicate key constraint
-**Cause:** Pipeline rerun without resetting DB  
-**Fix:**
+### Erro de chave duplicada
+**Causa:** Pipeline executado sem resetar o banco
+
 ```bash
 make db-reset
 make create-tables
 make pipeline
 ```
 
-### 🐋 Container not starting
+### Container não inicia
 ```bash
 make logs
 make down
@@ -275,52 +273,61 @@ docker-compose build --no-cache
 make up
 ```
 
-### 🧠 Database connection error
+### Erro de conexão com banco
 ```bash
 docker-compose ps postgres
 docker-compose restart postgres
 ```
 
----
-
-## 📘 Documentation
-
-- [Data Dictionary](docs/DATA_DICTIONARY.md) — Dataset schema
-- [Client Requirements](docs/CLIENT_REQUIREMENTS.md) — Specifications
-- [SQL Optimization](docs/SQL_OPTIMIZATION.md) — Query optimization & indexing
-- [Changelog](CHANGELOG.md) — Project history  
-
----
-
-## 🧪 Development
-
+### RabbitMQ - Mensagens não consumidas
 ```bash
-make test      # Run tests with verbose output
-make format    # Format code with Black
-make lint      # Check code quality
-make clean     # Remove temporary files
+# Verificar workers
+docker-compose ps | grep worker
+
+# Ver logs
+docker-compose logs bronze-worker-1
+
+# Reiniciar workers
+docker-compose restart bronze-worker silver-worker gold-worker
 ```
 
 ---
 
-## 📈 Performance Metrics
+## Documentação
 
-| Metric | Value |
-|--------|--------|
-| Total records processed | ~2.35 M |
-| Total execution time | ~100 s |
-| Throughput | ~24.7 K records/s |
-| Test coverage | 100% (95/95 tests) |
+- [Guia de Testes](docs/GUIA_TESTES.md) — Procedimentos de validação e testes
+- [Dicionário de Dados](docs/DICIONARIO_DADOS.md) — Schema do dataset
+- [Otimização SQL](docs/OTIMIZACAO_SQL.md) — Queries e indexação
 
 ---
 
-## 📜 License
+## Desenvolvimento
 
-- **Dataset:** CC-BY-NC-SA-4.0 (Olist)  
-- **Project:** Educational / Data Engineering  
+```bash
+make test      # Executar testes com output detalhado
+make format    # Formatar código com Black
+make lint      # Verificar qualidade do código
+make clean     # Remover arquivos temporários
+```
 
 ---
 
-**Last updated:** 2025-11-15  
-**Version:** 2.0.0 — Simplified & Streamlined  
-**Status:** ✅ Production Ready
+## Métricas de Performance
+
+| Métrica | Valor |
+|---------|-------|
+| Total de registros processados | ~2.35M |
+| Tempo total de execução | ~100s |
+| Throughput | ~24.7K registros/s |
+| Cobertura de testes | 100% (95/95) |
+
+---
+
+## Licença
+
+- **Dataset:** CC-BY-NC-SA-4.0 (Olist)
+- **Projeto:** Educacional / Engenharia de Dados
+
+---
+
+**Última atualização:** 2025-11-30
