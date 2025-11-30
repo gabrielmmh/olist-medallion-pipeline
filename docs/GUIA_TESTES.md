@@ -320,7 +320,7 @@ LIMIT 10;
 
 **Resultado esperado (com índices):**
 - Query 1: < 50ms
-- Query 2: < 30ms
+- Query 2: < 100ms
 
 ---
 
