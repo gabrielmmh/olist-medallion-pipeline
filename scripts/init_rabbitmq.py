@@ -10,9 +10,6 @@ Usage:
 Requirements:
     - RabbitMQ server running and accessible
     - config/queues.yaml configuration file
-
-Author: Colaborador A
-Date: 2025-11-20
 """
 
 import sys
