@@ -49,9 +49,6 @@ docker compose down -v
 # Subir infraestrutura
 docker compose up -d postgres grafana prometheus rabbitmq
 
-# Aguardar inicialização
-sleep 60
-
 # Criar tabelas do banco (Bronze, Silver, Gold)
 make create-tables
 
