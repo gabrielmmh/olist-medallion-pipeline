@@ -18,6 +18,7 @@ great-expectations==0.18.8
 
 # Workflow Orchestration (escolher um)
 prefect==2.14.21
+griffe==0.36.9  # Required for prefect compatibility
 # apache-airflow==2.8.1  # Descomentar se usar Airflow
 
 # Observability
