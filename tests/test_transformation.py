@@ -2,9 +2,6 @@
 Unit Tests for Silver Layer Transformations
 
 Tests data quality, transformations, and business rules for Silver layer.
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import pytest

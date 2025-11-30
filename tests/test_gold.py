@@ -3,9 +3,6 @@ Tests for Gold Layer (Star Schema)
 
 Tests for dimension tables, fact table, referential integrity,
 and data quality in the Gold layer.
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import sys
