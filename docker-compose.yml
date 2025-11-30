@@ -7,6 +7,7 @@ volumes:
   prefect-data:
   prometheus-data:
   grafana-data:
+  rabbitmq-data:
 
 services:
   # PostgreSQL Database
@@ -26,6 +27,28 @@ services:
       - olist-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U olist"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: olist-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-olist}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-olist123}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-olist_pipeline}
+    ports:
+      - "5672:5672"    # AMQP protocol
+      - "15672:15672"  # Management UI
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - olist-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -62,6 +85,15 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-olist}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olist123}
       POSTGRES_DB: ${POSTGRES_DB:-olist_db}
+      ENABLE_METRICS: ${ENABLE_METRICS:-true}
+      METRICS_PORT: ${METRICS_PORT:-8001}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-olist}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olist123}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-olist_pipeline}
+    ports:
+      - "8001:8001"
     volumes:
       - ./src:/app/src
       - ./data:/app/data
@@ -128,6 +160,16 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olist123}
       POSTGRES_DB: ${POSTGRES_DB:-olist_db}
       PREFECT_API_URL: http://prefect-server:4200/api
+      ENABLE_METRICS: ${ENABLE_METRICS:-true}
+      METRICS_PORT: ${METRICS_PORT:-8000}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-olist}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olist123}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-olist_pipeline}
+      PIPELINE_MODE: ${PIPELINE_MODE:-sync}
+    ports:
+      - "8000:8000"
     volumes:
       - ./src:/app/src
       - ./data:/app/data
@@ -140,3 +182,108 @@ services:
         condition: service_healthy
     networks:
       - olist-network
+
+  # Bronze Layer Workers (3 replicas for parallel processing)
+  bronze-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: olist-bronze-worker
+    command: python -m src.orchestration.bronze_consumer
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-olist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olist123}
+      POSTGRES_DB: ${POSTGRES_DB:-olist_db}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-olist}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olist123}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-olist_pipeline}
+      WORKER_TYPE: bronze
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config:/app/config
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - olist-network
+    restart: unless-stopped
+    deploy:
+      replicas: 3
+
+  # Silver Layer Workers (2 replicas for parallel processing)
+  silver-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: olist-silver-worker
+    command: python -m src.orchestration.silver_consumer
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-olist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olist123}
+      POSTGRES_DB: ${POSTGRES_DB:-olist_db}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-olist}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olist123}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-olist_pipeline}
+      WORKER_TYPE: silver
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config:/app/config
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - olist-network
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+
+  # Gold Layer Workers (2 replicas for parallel processing)
+  gold-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: olist-gold-worker
+    command: python -m src.orchestration.gold_consumer
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-olist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olist123}
+      POSTGRES_DB: ${POSTGRES_DB:-olist_db}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-olist}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olist123}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-olist_pipeline}
+      WORKER_TYPE: gold
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config:/app/config
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - olist-network
+    restart: unless-stopped
+    deploy:
+      replicas: 2
