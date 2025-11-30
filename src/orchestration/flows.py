@@ -67,7 +67,7 @@ def ingest_customers_task() -> Dict:
     logger.info("Starting customers ingestion")
 
     ingestion = BronzeIngestion()
-    result = ingestion.ingest_dataset("customers")
+    result = ingestion.ingest_dataset("olist_customers_dataset.csv")
 
     if result.success:
         logger.info(f"✅ Customers ingested: {result.records_inserted} records")
@@ -91,7 +91,7 @@ def ingest_sellers_task() -> Dict:
     logger.info("Starting sellers ingestion")
 
     ingestion = BronzeIngestion()
-    result = ingestion.ingest_dataset("sellers")
+    result = ingestion.ingest_dataset("olist_sellers_dataset.csv")
 
     if result.success:
         logger.info(f"✅ Sellers ingested: {result.records_inserted} records")
@@ -115,7 +115,7 @@ def ingest_products_task() -> Dict:
     logger.info("Starting products ingestion")
 
     ingestion = BronzeIngestion()
-    result = ingestion.ingest_dataset("products")
+    result = ingestion.ingest_dataset("olist_products_dataset.csv")
 
     if result.success:
         logger.info(f"✅ Products ingested: {result.records_inserted} records")
@@ -139,7 +139,7 @@ def ingest_orders_task() -> Dict:
     logger.info("Starting orders ingestion")
 
     ingestion = BronzeIngestion()
-    result = ingestion.ingest_dataset("orders")
+    result = ingestion.ingest_dataset("olist_orders_dataset.csv")
 
     if result.success:
         logger.info(f"✅ Orders ingested: {result.records_inserted} records")
@@ -163,7 +163,7 @@ def ingest_order_items_task() -> Dict:
     logger.info("Starting order items ingestion")
 
     ingestion = BronzeIngestion()
-    result = ingestion.ingest_dataset("order_items")
+    result = ingestion.ingest_dataset("olist_order_items_dataset.csv")
 
     if result.success:
         logger.info(f"✅ Order items ingested: {result.records_inserted} records")
@@ -187,7 +187,7 @@ def ingest_payments_task() -> Dict:
     logger.info("Starting payments ingestion")
 
     ingestion = BronzeIngestion()
-    result = ingestion.ingest_dataset("order_payments")
+    result = ingestion.ingest_dataset("olist_order_payments_dataset.csv")
 
     if result.success:
         logger.info(f"✅ Payments ingested: {result.records_inserted} records")
@@ -211,7 +211,7 @@ def ingest_reviews_task() -> Dict:
     logger.info("Starting reviews ingestion")
 
     ingestion = BronzeIngestion()
-    result = ingestion.ingest_dataset("order_reviews")
+    result = ingestion.ingest_dataset("olist_order_reviews_dataset.csv")
 
     if result.success:
         logger.info(f"✅ Reviews ingested: {result.records_inserted} records")
