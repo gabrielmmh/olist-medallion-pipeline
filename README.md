@@ -15,12 +15,12 @@ Pipeline de engenharia de dados implementando a **Arquitetura Medallion** (Bronz
 └─────────────┘      └─────────────┘      └─────────────┘
       ↓                     ↓                     ↓
   Ingestão            Transformação          Star Schema
-  549K registros       190K registros        253K registros
+  550K registros       550K registros        253K registros
 ```
 
 **Camada Gold (Star Schema)**
 - **Tabela Fato:** `fact_sales` (~112K registros)
-- **Dimensões:** `customer`, `product`, `seller`, `date`, `location`, `payment_type`
+- **Dimensões:** `dim_customer`, `dim_product`, `dim_seller`, `dim_date`, `dim_location`, `dim_payment_type`
 
 ---
 
@@ -32,7 +32,6 @@ Pipeline de engenharia de dados implementando a **Arquitetura Medallion** (Bronz
 | **Orquestração** | Prefect 2.14 |
 | **Monitoramento** | Prometheus + Grafana |
 | **Linguagem** | Python 3.11 |
-| **Mensageria** | RabbitMQ 3.13 |
 | **Containers** | Docker Compose |
 
 ---
@@ -86,10 +85,10 @@ make test
 
 | Camada | Registros | Tempo |
 |--------|-----------|-------|
-| Bronze | 549.874 | ~25s |
-| Silver | 549.863 | ~45s |
-| Gold | 253.385 | ~10s |
-| Testes | 96/96 (100%) | - |
+| Bronze | 549.874 | ~22s |
+| Silver | 549.863 | ~232s |
+| Gold | 253.385 | ~31s |
+| **Total** | **~1.35M** | **~5 min** |
 
 ---
 
@@ -109,6 +108,8 @@ make test           # Executar todos os testes
 make db-shell       # Abrir shell do PostgreSQL
 make db-reset       # Resetar banco (apaga todos os dados)
 make create-tables  # Criar todas as tabelas (Bronze, Silver, Gold)
+make create-indexes # Criar índices de otimização
+make validate-data  # Validar contagens em cada camada
 ```
 
 ### Pipeline (Prefect Flows)
@@ -143,7 +144,6 @@ make run-all        # Workflow completo: reset DB → pipeline → testes
 | **Prefect UI** | http://localhost:4200 | — |
 | **Grafana** | http://localhost:3000 | `admin` / `admin123` |
 | **Prometheus** | http://localhost:9090 | — |
-| **RabbitMQ** | http://localhost:15672 | `olist` / `olist123` |
 | **PostgreSQL** | localhost:5432 | `olist` / `olist123` |
 
 ---
@@ -221,7 +221,7 @@ SELECT 'gold', COUNT(*) FROM gold.fact_sales;
  camada |  count
 --------+---------
  bronze |  99.441
- silver |  98.666
+ silver |  99.441
  gold   | 111.735
 ```
 
@@ -281,18 +281,6 @@ docker-compose ps postgres
 docker-compose restart postgres
 ```
 
-### RabbitMQ - Mensagens não consumidas
-```bash
-# Verificar workers
-docker-compose ps | grep worker
-
-# Ver logs
-docker-compose logs bronze-worker-1
-
-# Reiniciar workers
-docker-compose restart bronze-worker silver-worker gold-worker
-```
-
 ---
 
 ## Documentação
@@ -318,10 +306,10 @@ make clean     # Remover arquivos temporários
 
 | Métrica | Valor |
 |---------|-------|
-| Total de registros processados | ~2.35M |
-| Tempo total de execução | ~100s |
-| Throughput | ~24.7K registros/s |
-| Cobertura de testes | 100% (96/96) |
+| Total de registros processados | ~1.35M |
+| Tempo total de execução | ~5 min |
+| Throughput | ~4.5K registros/s |
+| Cobertura de testes | 100% |
 
 ---
 
