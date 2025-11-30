@@ -43,9 +43,19 @@ cp .env.example .env
 ### 1.1 Subir Serviços
 
 ```bash
+# Parar e limpar tudo (CUIDADO: -v remove os dados!)
 docker compose down -v
+
+# Subir infraestrutura
 docker compose up -d postgres grafana prometheus rabbitmq
+
+# Aguardar inicialização
 sleep 60
+
+# Criar tabelas do banco (Bronze, Silver, Gold)
+make create-tables
+
+# Verificar status
 docker compose ps
 ```
 
