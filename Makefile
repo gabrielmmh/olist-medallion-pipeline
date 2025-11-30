@@ -2,7 +2,7 @@
 # Olist E-Commerce Data Pipeline - Makefile
 # ==========================================
 
-.PHONY: help setup up down restart logs clean test pipeline db-shell db-reset
+.PHONY: help setup up down restart logs clean test pipeline db-shell db-reset create-indexes validate-data
 
 # Default target
 .DEFAULT_GOAL := help
@@ -84,6 +84,42 @@ create-tables: ## Create all database tables (Bronze, Silver, Gold)
 	@docker compose exec -T postgres psql -U olist -d olist_db < sql/create_silver_tables.sql
 	@docker compose exec -T postgres psql -U olist -d olist_db < sql/create_gold_tables.sql
 	@echo "$(GREEN)✓ All tables created$(NC)"
+
+create-indexes: ## Create optimization indexes for Gold layer
+	@echo "$(BLUE)Creating optimization indexes...$(NC)"
+	@docker compose exec -T postgres psql -U olist -d olist_db < sql/optimization_indexes.sql
+	@echo "$(GREEN)✓ Indexes created$(NC)"
+
+validate-data: ## Validate data integrity across all layers
+	@echo "$(BLUE)Validating data integrity...$(NC)"
+	@docker compose exec -T postgres psql -U olist -d olist_db -c "\
+		SELECT 'Bronze' as layer, \
+			(SELECT COUNT(*) FROM bronze.raw_customers) + \
+			(SELECT COUNT(*) FROM bronze.raw_sellers) + \
+			(SELECT COUNT(*) FROM bronze.raw_products) + \
+			(SELECT COUNT(*) FROM bronze.raw_orders) + \
+			(SELECT COUNT(*) FROM bronze.raw_order_items) + \
+			(SELECT COUNT(*) FROM bronze.raw_order_payments) + \
+			(SELECT COUNT(*) FROM bronze.raw_order_reviews) as total_records \
+		UNION ALL \
+		SELECT 'Silver', \
+			(SELECT COUNT(*) FROM silver.customers) + \
+			(SELECT COUNT(*) FROM silver.sellers) + \
+			(SELECT COUNT(*) FROM silver.products) + \
+			(SELECT COUNT(*) FROM silver.orders) + \
+			(SELECT COUNT(*) FROM silver.order_items) + \
+			(SELECT COUNT(*) FROM silver.order_payments) + \
+			(SELECT COUNT(*) FROM silver.order_reviews) \
+		UNION ALL \
+		SELECT 'Gold', \
+			(SELECT COUNT(*) FROM gold.fact_sales) + \
+			(SELECT COUNT(*) FROM gold.dim_customer) + \
+			(SELECT COUNT(*) FROM gold.dim_product) + \
+			(SELECT COUNT(*) FROM gold.dim_seller) + \
+			(SELECT COUNT(*) FROM gold.dim_date) + \
+			(SELECT COUNT(*) FROM gold.dim_location) + \
+			(SELECT COUNT(*) FROM gold.dim_payment_type);"
+	@echo "$(GREEN)✓ Validation complete$(NC)"
 
 # ==========================================
 # Pipeline (Prefect Flows)
