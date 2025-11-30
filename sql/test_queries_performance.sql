@@ -14,9 +14,6 @@
 --
 --   -- After optimization:
 --   psql -U olist -d olist_db -f sql/test_queries_performance.sql > docs/optimized_results.txt
---
--- Author: Colaborador A
--- Date: 2025-11-20
 -- ============================================================================
 
 \timing on
