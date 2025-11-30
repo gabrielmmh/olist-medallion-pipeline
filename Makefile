@@ -38,11 +38,11 @@ setup: ## Initial setup (create .env from example)
 
 build: ## Build Docker images
 	@echo "$(BLUE)Building Docker images...$(NC)"
-	@docker-compose build
+	@docker compose build
 
 up: ## Start all services
 	@echo "$(BLUE)Starting services...$(NC)"
-	@docker-compose up -d postgres prefect-server prefect-agent prometheus grafana
+	@docker compose up -d postgres prefect-server prefect-agent prometheus grafana
 	@echo "$(GREEN)✓ Services started$(NC)"
 	@echo ""
 	@echo "$(BLUE)Access services at:$(NC)"
@@ -53,36 +53,36 @@ up: ## Start all services
 
 down: ## Stop all services
 	@echo "$(BLUE)Stopping services...$(NC)"
-	@docker-compose down
+	@docker compose down
 	@echo "$(GREEN)✓ Services stopped$(NC)"
 
 restart: down up ## Restart all services
 
 ps: ## Show running containers
-	@docker-compose ps
+	@docker compose ps
 
 logs: ## Show logs from all services (use: make logs SERVICE=postgres for specific service)
-	@docker-compose logs -f $(SERVICE)
+	@docker compose logs -f $(SERVICE)
 
 # ==========================================
 # Database
 # ==========================================
 
 db-shell: ## Open PostgreSQL shell
-	@docker-compose exec postgres psql -U olist -d olist_db
+	@docker compose exec postgres psql -U olist -d olist_db
 
 db-reset: ## Reset database (⚠️ DELETES ALL DATA!)
 	@echo "$(RED)⚠️  WARNING: This will DELETE ALL DATA!$(NC)"
 	@echo -n "Are you sure? [y/N] " && read ans && [ $${ans:-N} = y ]
 	@echo "$(BLUE)Resetting database...$(NC)"
-	@docker-compose exec -T postgres psql -U olist -d olist_db < scripts/init_db.sql
+	@docker compose exec -T postgres psql -U olist -d olist_db < scripts/init_db.sql
 	@echo "$(GREEN)✓ Database reset complete$(NC)"
 
 create-tables: ## Create all database tables (Bronze, Silver, Gold)
 	@echo "$(BLUE)Creating database tables...$(NC)"
-	@docker-compose exec -T postgres psql -U olist -d olist_db < sql/create_bronze_tables.sql
-	@docker-compose exec -T postgres psql -U olist -d olist_db < sql/create_silver_tables.sql
-	@docker-compose exec -T postgres psql -U olist -d olist_db < sql/create_gold_tables.sql
+	@docker compose exec -T postgres psql -U olist -d olist_db < sql/create_bronze_tables.sql
+	@docker compose exec -T postgres psql -U olist -d olist_db < sql/create_silver_tables.sql
+	@docker compose exec -T postgres psql -U olist -d olist_db < sql/create_gold_tables.sql
 	@echo "$(GREEN)✓ All tables created$(NC)"
 
 # ==========================================
@@ -91,22 +91,22 @@ create-tables: ## Create all database tables (Bronze, Silver, Gold)
 
 pipeline: ## Run complete pipeline (Bronze → Silver → Gold)
 	@echo "$(BLUE)Running complete pipeline...$(NC)"
-	@docker-compose run --rm pipeline python -m src.orchestration.pipeline --layer all
+	@docker compose run --rm pipeline python -m src.orchestration.pipeline --layer all
 
 bronze: ## Run Bronze layer only
 	@echo "$(BLUE)Running Bronze layer...$(NC)"
-	@docker-compose run --rm pipeline python -m src.orchestration.pipeline --layer bronze
+	@docker compose run --rm pipeline python -m src.orchestration.pipeline --layer bronze
 
 silver: ## Run Silver layer only
 	@echo "$(BLUE)Running Silver layer...$(NC)"
-	@docker-compose run --rm pipeline python -m src.orchestration.pipeline --layer silver
+	@docker compose run --rm pipeline python -m src.orchestration.pipeline --layer silver
 
 gold: ## Run Gold layer only
 	@echo "$(BLUE)Running Gold layer...$(NC)"
-	@docker-compose run --rm pipeline python -m src.orchestration.pipeline --layer gold
+	@docker compose run --rm pipeline python -m src.orchestration.pipeline --layer gold
 
 shell: ## Open shell in pipeline container
-	@docker-compose run --rm pipeline bash
+	@docker compose run --rm pipeline bash
 
 # ==========================================
 # Development
@@ -114,15 +114,15 @@ shell: ## Open shell in pipeline container
 
 test: ## Run all tests
 	@echo "$(BLUE)Running tests...$(NC)"
-	@docker-compose run --rm pipeline pytest tests/ -v
+	@docker compose run --rm pipeline pytest tests/ -v
 
 lint: ## Run code linting
 	@echo "$(BLUE)Running linter...$(NC)"
-	@docker-compose run --rm pipeline flake8 src/ tests/ --max-line-length=100
+	@docker compose run --rm pipeline flake8 src/ tests/ --max-line-length=100
 
 format: ## Format code with Black
 	@echo "$(BLUE)Formatting code...$(NC)"
-	@docker-compose run --rm pipeline black src/ tests/
+	@docker compose run --rm pipeline black src/ tests/
 
 clean: ## Clean temporary files
 	@echo "$(BLUE)Cleaning temporary files...$(NC)"
