@@ -3,9 +3,6 @@ RabbitMQ Connection and Messaging Module
 
 Provides connection management, publishing, and consuming capabilities
 for the Olist pipeline using RabbitMQ message broker.
-
-Author: Colaborador A
-Date: 2025-11-20
 """
 
 import json
