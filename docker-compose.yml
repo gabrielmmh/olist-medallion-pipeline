@@ -188,7 +188,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: olist-bronze-worker
     command: python -m src.orchestration.bronze_consumer
     environment:
       POSTGRES_HOST: postgres
@@ -223,7 +222,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: olist-silver-worker
     command: python -m src.orchestration.silver_consumer
     environment:
       POSTGRES_HOST: postgres
@@ -258,7 +256,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: olist-gold-worker
     command: python -m src.orchestration.gold_consumer
     environment:
       POSTGRES_HOST: postgres
