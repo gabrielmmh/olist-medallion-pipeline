@@ -36,7 +36,7 @@ SELECT
     d.month,
     d.month_name,
     d.quarter,
-    d.quarter_name,
+    CONCAT('Q', d.quarter) as quarter_name,
 
     -- Order Metrics
     COUNT(DISTINCT f.order_id) as total_orders,
@@ -71,7 +71,7 @@ SELECT
 FROM gold.fact_sales f
 INNER JOIN gold.dim_date d ON f.order_date_key = d.date_key
 WHERE f.order_status IN ('delivered', 'shipped', 'invoiced')
-GROUP BY d.year, d.month, d.month_name, d.quarter, d.quarter_name;
+GROUP BY d.year, d.month, d.month_name, d.quarter;
 
 -- Create unique index for fast lookups and upsert capability
 CREATE UNIQUE INDEX idx_mv_monthly_sales_pk
@@ -141,9 +141,9 @@ SELECT
     COUNT(DISTINCT f.payment_type_key) as payment_types_accepted,
 
     -- Time Metrics
-    MIN(d.date_actual) as first_sale_date,
-    MAX(d.date_actual) as last_sale_date,
-    EXTRACT(DAYS FROM MAX(d.date_actual) - MIN(d.date_actual)) as days_active,
+    MIN(d.full_date) as first_sale_date,
+    MAX(d.full_date) as last_sale_date,
+    (MAX(d.full_date) - MIN(d.full_date)) as days_active,
 
     -- Performance Rankings (within region)
     RANK() OVER (PARTITION BY s.seller_region ORDER BY SUM(f.total_item_value) DESC) as revenue_rank_in_region,
@@ -197,7 +197,7 @@ DROP MATERIALIZED VIEW IF EXISTS gold.mv_category_performance CASCADE;
 CREATE MATERIALIZED VIEW gold.mv_category_performance AS
 SELECT
     -- Product Category
-    p.category_name_english as category,
+    p.product_category_name_english as category,
 
     -- Sales Metrics
     COUNT(DISTINCT f.order_id) as total_orders,
@@ -248,8 +248,8 @@ FROM gold.fact_sales f
 INNER JOIN gold.dim_product p ON f.product_key = p.product_key
 LEFT JOIN gold.dim_payment_type pt ON f.payment_type_key = pt.payment_type_key
 WHERE f.order_status IN ('delivered', 'shipped')
-  AND p.category_name_english IS NOT NULL
-GROUP BY p.category_name_english;
+  AND p.product_category_name_english IS NOT NULL
+GROUP BY p.product_category_name_english;
 
 -- Create unique index
 CREATE UNIQUE INDEX idx_mv_category_perf_pk
