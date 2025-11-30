@@ -101,7 +101,7 @@ rabbitmq            Up          0.0.0.0:5672->5672/tcp, 0.0.0.0:15672->15672/tcp
 
 ```bash
 # Conectar ao banco via psql
-docker compose exec postgres psql -U olist_user -d olist_db
+docker compose exec postgres psql -U olist -d olist_db
 
 # Dentro do psql, executar:
 \l                           # Listar databases
@@ -156,8 +156,8 @@ up
 open http://localhost:15672
 
 # Credenciais padrão:
-# Usuário: olist_user
-# Senha: (valor de RABBITMQ_PASSWORD em .env)
+# Usuário: olist
+# Senha: olist123
 
 # Verificar:
 # 1. Overview > Nodes (1 node: rabbit@rabbitmq)
@@ -248,11 +248,11 @@ sum(olist_bronze_records_ingested_total)
 
 # 3. Verificar registros transformados (Silver)
 sum(olist_silver_records_transformed_total)
-# Esperado: ~549,874
+# Esperado: ~190,863 (dados consolidados de 7 tabelas)
 
 # 4. Verificar registros carregados (Gold)
 sum(olist_gold_records_loaded_total)
-# Esperado: ~253,385 (6 dims + 1 fact)
+# Esperado: ~253,295 (6 dims + 1 fact)
 
 # 5. Verificar duração da execução
 olist_pipeline_duration_seconds{layer="gold"}
@@ -269,7 +269,7 @@ rate(olist_bronze_ingestion_errors_total[5m])
 
 ```bash
 # Conectar ao PostgreSQL
-docker compose exec postgres psql -U olist_user -d olist_db
+docker compose exec postgres psql -U olist -d olist_db
 
 # Verificar contagem de registros Bronze
 SELECT 'raw_customers' as table_name, COUNT(*) FROM bronze.raw_customers
@@ -322,15 +322,15 @@ SELECT 'dim_payment_type', COUNT(*) FROM gold.dim_payment_type;
 **✅ Resultado esperado:**
 ```
 Bronze:  ~549,874 registros total (7 tabelas)
-Silver:  ~549,874 registros total (7 tabelas)
-Gold:    ~253,385 registros total (7 tabelas)
-  - fact_sales: ~111,615 registros
+Silver:  ~190,863 registros total (7 tabelas consolidadas)
+Gold:    ~253,295 registros total (7 tabelas)
+  - fact_sales: ~111,735 registros
   - dim_customer: ~99,441 registros
   - dim_product: ~32,951 registros
   - dim_seller: ~3,095 registros
-  - dim_date: ~1,095 registros (3 anos)
-  - dim_location: ~8,011 registros
-  - dim_payment_type: ~4 registros
+  - dim_date: ~1,827 registros (5 anos)
+  - dim_location: ~4,310 registros
+  - dim_payment_type: ~26 registros
 ```
 
 ---
@@ -446,7 +446,7 @@ open http://localhost:15672
 docker compose down pipeline
 
 # Limpar banco de dados
-docker compose exec postgres psql -U olist_user -d olist_db <<EOF
+docker compose exec postgres psql -U olist -d olist_db <<EOF
 TRUNCATE TABLE bronze.raw_customers CASCADE;
 TRUNCATE TABLE bronze.raw_sellers CASCADE;
 TRUNCATE TABLE bronze.raw_products CASCADE;
@@ -514,7 +514,7 @@ docker compose up pipeline
 # - Nenhum erro
 
 # Verificar contagens no banco (devem ser iguais à primeira execução)
-docker compose exec postgres psql -U olist_user -d olist_db -c "SELECT COUNT(*) FROM gold.fact_sales;"
+docker compose exec postgres psql -U olist -d olist_db -c "SELECT COUNT(*) FROM gold.fact_sales;"
 ```
 
 **✅ Resultado esperado:** Pipeline executa sem erros, contagens permanecem iguais (idempotente).
@@ -655,7 +655,7 @@ histogram_quantile(0.95, rate(olist_pipeline_duration_seconds_bucket[5m]))
 
 ```bash
 # Conectar ao banco
-docker compose exec postgres psql -U olist_user -d olist_db
+docker compose exec postgres psql -U olist -d olist_db
 
 # Executar script de teste de performance (BASELINE)
 \i sql/test_queries_performance.sql
@@ -1007,7 +1007,7 @@ open http://localhost:3000
 
 ```bash
 # Conectar ao banco
-docker compose exec postgres psql -U olist_user -d olist_db
+docker compose exec postgres psql -U olist -d olist_db
 
 # Verificar FKs na fact_sales
 -- Todos os customer_key devem existir em dim_customer
@@ -1172,7 +1172,7 @@ docker compose restart bronze-worker
 
 ```bash
 # Conectar ao banco
-docker compose exec postgres psql -U olist_user -d olist_db
+docker compose exec postgres psql -U olist -d olist_db
 
 # Habilitar timing
 \timing on
@@ -1230,7 +1230,7 @@ ORDER BY late_rate DESC;
 # (Opcional) Importar dataset adicional ou duplicar dados
 
 # Criar cópia de fact_sales para testar com volume maior
-docker compose exec postgres psql -U olist_user -d olist_db <<EOF
+docker compose exec postgres psql -U olist -d olist_db <<EOF
 -- Duplicar dados (2x volume)
 INSERT INTO gold.fact_sales
 SELECT
@@ -1345,7 +1345,7 @@ docker compose restart bronze-worker silver-worker gold-worker
 # Deve retornar métricas
 
 # Solução 3: Verificar se há dados no PostgreSQL
-docker compose exec postgres psql -U olist_user -d olist_db -c "SELECT COUNT(*) FROM gold.fact_sales;"
+docker compose exec postgres psql -U olist -d olist_db -c "SELECT COUNT(*) FROM gold.fact_sales;"
 
 # Solução 4: Verificar time range do dashboard
 # Dashboard pode estar configurado para período sem dados
@@ -1379,14 +1379,14 @@ docker compose exec pipeline env | grep POSTGRES
 # Erro: Queries ainda lentas após criar índices
 
 # Solução 1: Verificar se índices foram criados
-docker compose exec postgres psql -U olist_user -d olist_db -c "\di gold.*"
+docker compose exec postgres psql -U olist -d olist_db -c "\di gold.*"
 
 # Solução 2: Forçar uso de índices
-docker compose exec postgres psql -U olist_user -d olist_db -c "SET enable_seqscan = OFF;"
+docker compose exec postgres psql -U olist -d olist_db -c "SET enable_seqscan = OFF;"
 # Re-executar query
 
 # Solução 3: Analisar tabelas
-docker compose exec postgres psql -U olist_user -d olist_db <<EOF
+docker compose exec postgres psql -U olist -d olist_db <<EOF
 ANALYZE gold.fact_sales;
 ANALYZE gold.dim_customer;
 ANALYZE gold.dim_product;
@@ -1397,7 +1397,7 @@ ANALYZE gold.dim_payment_type;
 EOF
 
 # Solução 4: Vacuum tabelas (se muitas updates)
-docker compose exec postgres psql -U olist_user -d olist_db -c "VACUUM ANALYZE gold.fact_sales;"
+docker compose exec postgres psql -U olist -d olist_db -c "VACUUM ANALYZE gold.fact_sales;"
 ```
 
 ### Problema 7: Workers consomem mesma mensagem múltiplas vezes
@@ -1439,15 +1439,15 @@ docker compose restart bronze-worker
 
 ### Dados
 - [ ] Bronze: ~549,874 registros (7 tabelas)
-- [ ] Silver: ~549,874 registros (7 tabelas)
-- [ ] Gold: ~253,385 registros (7 tabelas)
-  - [ ] fact_sales: ~111,615 registros
+- [ ] Silver: ~190,863 registros (7 tabelas consolidadas)
+- [ ] Gold: ~253,295 registros (7 tabelas)
+  - [ ] fact_sales: ~111,735 registros
   - [ ] dim_customer: ~99,441 registros
   - [ ] dim_product: ~32,951 registros
   - [ ] dim_seller: ~3,095 registros
-  - [ ] dim_date: ~1,095 registros
-  - [ ] dim_location: ~8,011 registros
-  - [ ] dim_payment_type: ~4 registros
+  - [ ] dim_date: ~1,827 registros
+  - [ ] dim_location: ~4,310 registros
+  - [ ] dim_payment_type: ~26 registros
 - [ ] Integridade referencial válida (todas FKs existem)
 - [ ] Sem duplicatas em dimensões
 - [ ] Agregações consistentes (Silver = Gold)
