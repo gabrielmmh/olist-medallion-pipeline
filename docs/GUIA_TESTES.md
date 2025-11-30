@@ -46,23 +46,29 @@ cp .env.example .env
 # Parar e limpar tudo (CUIDADO: -v remove os dados!)
 docker compose down -v
 
-# Subir infraestrutura
-docker compose up -d postgres grafana prometheus rabbitmq
+# Subir infraestrutura (via Makefile - recomendado)
+make up
+
+# Ou manualmente:
+docker compose up -d postgres prefect-server prefect-agent prometheus grafana rabbitmq
 
 # Criar tabelas do banco (Bronze, Silver, Gold)
 make create-tables
 
 # Verificar status
-docker compose ps
+make ps
+# ou: docker compose ps
 ```
 
 **Resultado esperado:**
 ```
-NAME         STATUS    PORTS
-postgres     Up        0.0.0.0:5432->5432/tcp
-grafana      Up        0.0.0.0:3000->3000/tcp
-prometheus   Up        0.0.0.0:9090->9090/tcp
-rabbitmq     Up        0.0.0.0:5672->5672/tcp, 0.0.0.0:15672->15672/tcp
+NAME            STATUS    PORTS
+postgres        Up        0.0.0.0:5432->5432/tcp
+grafana         Up        0.0.0.0:3000->3000/tcp
+prometheus      Up        0.0.0.0:9090->9090/tcp
+prefect-server  Up        0.0.0.0:4200->4200/tcp
+prefect-agent   Up        -
+rabbitmq        Up        0.0.0.0:5672->5672/tcp, 0.0.0.0:15672->15672/tcp
 ```
 
 ### 1.2 Testar PostgreSQL
@@ -73,13 +79,18 @@ docker compose exec postgres psql -U olist -d olist_db -c "\dn"
 
 **Resultado esperado:** Schemas `bronze`, `silver`, `gold` existem.
 
-### 1.3 Testar Grafana
+### 1.3 Testar Prefect UI
+
+1. Acesse http://localhost:4200
+2. Verifique que o Prefect Server está rodando
+
+### 1.4 Testar Grafana
 
 1. Acesse http://localhost:3000
 2. Login: `admin` / `admin123`
 3. Verifique: **Connections → Data sources** (Prometheus e PostgreSQL conectados)
 
-### 1.4 Testar RabbitMQ
+### 1.5 Testar RabbitMQ
 
 1. Acesse http://localhost:15672
 2. Login: `olist` / `olist123`
@@ -169,13 +180,19 @@ Gold:    253.385 registros total (7 tabelas)
 ### 2.3 Validar Idempotência
 
 ```bash
-# Executar pipeline 2x seguidas
+# Executar pipeline 2x seguidas (resetar antes de cada execução)
+make db-reset
+make create-tables
 make pipeline
+
+make db-reset
+make create-tables
 make pipeline
 
 # Verificar que contagens permanecem iguais
-docker compose exec postgres psql -U olist -d olist_db \
-  -c "SELECT COUNT(*) FROM gold.fact_sales;"
+make db-shell
+# No shell SQL:
+SELECT COUNT(*) FROM gold.fact_sales;
 ```
 
 ---
@@ -284,14 +301,13 @@ FROM gold.fact_sales;
 ### 5.1 Criar Índices
 
 ```bash
-docker compose exec postgres psql -U olist -d olist_db \
-  -f sql/optimization_indexes.sql
+docker compose exec -T postgres psql -U olist -d olist_db < sql/optimization_indexes.sql
 ```
 
 ### 5.2 Benchmark de Queries
 
 ```bash
-docker compose exec postgres psql -U olist -d olist_db
+make db-shell
 
 \timing on
 
