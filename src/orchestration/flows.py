@@ -27,7 +27,7 @@ from prefect.logging import get_run_logger
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.ingestion.ingest_olist import OlistIngestion
+from src.ingestion.ingest_olist import BronzeIngestion
 from src.transformation.transform_silver import (
     CustomersTransformer,
     SellersTransformer,
@@ -66,11 +66,11 @@ def ingest_customers_task() -> Dict:
     logger = get_run_logger()
     logger.info("Starting customers ingestion")
 
-    ingestion = OlistIngestion()
+    ingestion = BronzeIngestion()
     result = ingestion.ingest_dataset("customers")
 
     if result.success:
-        logger.info(f"✅ Customers ingested: {result.records_loaded} records")
+        logger.info(f"✅ Customers ingested: {result.records_inserted} records")
     else:
         logger.error(f"❌ Customers ingestion failed: {result.error_message}")
         raise Exception(f"Customers ingestion failed: {result.error_message}")
@@ -90,11 +90,11 @@ def ingest_sellers_task() -> Dict:
     logger = get_run_logger()
     logger.info("Starting sellers ingestion")
 
-    ingestion = OlistIngestion()
+    ingestion = BronzeIngestion()
     result = ingestion.ingest_dataset("sellers")
 
     if result.success:
-        logger.info(f"✅ Sellers ingested: {result.records_loaded} records")
+        logger.info(f"✅ Sellers ingested: {result.records_inserted} records")
     else:
         logger.error(f"❌ Sellers ingestion failed: {result.error_message}")
         raise Exception(f"Sellers ingestion failed: {result.error_message}")
@@ -114,11 +114,11 @@ def ingest_products_task() -> Dict:
     logger = get_run_logger()
     logger.info("Starting products ingestion")
 
-    ingestion = OlistIngestion()
+    ingestion = BronzeIngestion()
     result = ingestion.ingest_dataset("products")
 
     if result.success:
-        logger.info(f"✅ Products ingested: {result.records_loaded} records")
+        logger.info(f"✅ Products ingested: {result.records_inserted} records")
     else:
         logger.error(f"❌ Products ingestion failed: {result.error_message}")
         raise Exception(f"Products ingestion failed: {result.error_message}")
@@ -138,11 +138,11 @@ def ingest_orders_task() -> Dict:
     logger = get_run_logger()
     logger.info("Starting orders ingestion")
 
-    ingestion = OlistIngestion()
+    ingestion = BronzeIngestion()
     result = ingestion.ingest_dataset("orders")
 
     if result.success:
-        logger.info(f"✅ Orders ingested: {result.records_loaded} records")
+        logger.info(f"✅ Orders ingested: {result.records_inserted} records")
     else:
         logger.error(f"❌ Orders ingestion failed: {result.error_message}")
         raise Exception(f"Orders ingestion failed: {result.error_message}")
@@ -162,11 +162,11 @@ def ingest_order_items_task() -> Dict:
     logger = get_run_logger()
     logger.info("Starting order items ingestion")
 
-    ingestion = OlistIngestion()
+    ingestion = BronzeIngestion()
     result = ingestion.ingest_dataset("order_items")
 
     if result.success:
-        logger.info(f"✅ Order items ingested: {result.records_loaded} records")
+        logger.info(f"✅ Order items ingested: {result.records_inserted} records")
     else:
         logger.error(f"❌ Order items ingestion failed: {result.error_message}")
         raise Exception(f"Order items ingestion failed: {result.error_message}")
@@ -186,11 +186,11 @@ def ingest_payments_task() -> Dict:
     logger = get_run_logger()
     logger.info("Starting payments ingestion")
 
-    ingestion = OlistIngestion()
+    ingestion = BronzeIngestion()
     result = ingestion.ingest_dataset("order_payments")
 
     if result.success:
-        logger.info(f"✅ Payments ingested: {result.records_loaded} records")
+        logger.info(f"✅ Payments ingested: {result.records_inserted} records")
     else:
         logger.error(f"❌ Payments ingestion failed: {result.error_message}")
         raise Exception(f"Payments ingestion failed: {result.error_message}")
@@ -210,11 +210,11 @@ def ingest_reviews_task() -> Dict:
     logger = get_run_logger()
     logger.info("Starting reviews ingestion")
 
-    ingestion = OlistIngestion()
+    ingestion = BronzeIngestion()
     result = ingestion.ingest_dataset("order_reviews")
 
     if result.success:
-        logger.info(f"✅ Reviews ingested: {result.records_loaded} records")
+        logger.info(f"✅ Reviews ingested: {result.records_inserted} records")
     else:
         logger.error(f"❌ Reviews ingestion failed: {result.error_message}")
         raise Exception(f"Reviews ingestion failed: {result.error_message}")
@@ -608,7 +608,7 @@ def bronze_ingestion_flow():
     # Record flow metrics
     try:
         metrics = MetricsServer.get_instance()
-        total_records = sum(r.get('records_loaded', 0) for r in [
+        total_records = sum(r.get('records_inserted', 0) for r in [
             customers_result, sellers_result, products_result,
             orders_result, order_items_result, payments_result, reviews_result
         ])
@@ -837,7 +837,7 @@ def olist_pipeline_flow():
     try:
         metrics = MetricsServer.get_instance()
         # Calculate total records from all layers
-        bronze_records = sum(r.get('records_loaded', 0) for r in bronze_result.get('results', {}).values())
+        bronze_records = sum(r.get('records_inserted', 0) for r in bronze_result.get('results', {}).values())
         silver_records = sum(r.get('records_written', 0) for r in silver_result.get('results', {}).values())
         gold_records = sum(r.get('records_loaded', 0) for r in gold_result.get('results', {}).values())
         total_records = bronze_records + silver_records + gold_records
