@@ -5,9 +5,6 @@ Consumes transformation tasks from RabbitMQ and transforms Bronze data to Silver
 
 Usage:
     python -m src.orchestration.silver_consumer
-
-Author: Colaborador A
-Date: 2025-11-20
 """
 
 import sys

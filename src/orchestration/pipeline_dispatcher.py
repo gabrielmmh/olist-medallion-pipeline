@@ -6,9 +6,6 @@ next layer tasks when all datasets/transformations are complete.
 
 Usage:
     python -m src.orchestration.pipeline_dispatcher
-
-Author: Colaborador A
-Date: 2025-11-20
 """
 
 import sys

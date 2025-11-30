@@ -14,9 +14,6 @@ Usage:
 
     # Run complete pipeline
     python -m src.orchestration.flows --flow full
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import sys

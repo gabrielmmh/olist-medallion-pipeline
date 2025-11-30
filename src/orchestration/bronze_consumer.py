@@ -5,9 +5,6 @@ Consumes ingestion tasks from RabbitMQ and processes CSV files into Bronze layer
 
 Usage:
     python -m src.orchestration.bronze_consumer
-
-Author: Colaborador A
-Date: 2025-11-20
 """
 
 import sys

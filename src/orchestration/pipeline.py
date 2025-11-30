@@ -16,9 +16,6 @@ Usage:
 
     # Run complete pipeline
     python -m src.orchestration.pipeline --layer all
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import sys

@@ -5,9 +5,6 @@ Consumes dimension/fact build tasks from RabbitMQ and builds Gold layer tables.
 
 Usage:
     python -m src.orchestration.gold_consumer
-
-Author: Colaborador A
-Date: 2025-11-20
 """
 
 import sys
