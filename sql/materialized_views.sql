@@ -14,9 +14,6 @@
 -- - Requires refresh strategy (manual or scheduled)
 -- - Storage overhead (duplicate data)
 -- - Potential staleness (data not real-time)
---
--- Author: Colaborador A
--- Date: 2025-11-20
 -- ============================================================================
 
 -- ============================================================================
