@@ -1,0 +1,245 @@
+# ========================================
+# RabbitMQ Queue Configuration
+# Olist E-Commerce Pipeline
+# ========================================
+
+# Exchange Definitions
+exchanges:
+  bronze:
+    name: bronze.exchange
+    type: direct
+    durable: true
+    auto_delete: false
+
+  silver:
+    name: silver.exchange
+    type: topic
+    durable: true
+    auto_delete: false
+
+  gold:
+    name: gold.exchange
+    type: topic
+    durable: true
+    auto_delete: false
+
+  notifications:
+    name: pipeline.notifications
+    type: fanout
+    durable: true
+    auto_delete: false
+
+  # Dead Letter Exchanges
+  bronze_dlx:
+    name: bronze.dlx
+    type: direct
+    durable: true
+    auto_delete: false
+
+  silver_dlx:
+    name: silver.dlx
+    type: direct
+    durable: true
+    auto_delete: false
+
+  gold_dlx:
+    name: gold.dlx
+    type: direct
+    durable: true
+    auto_delete: false
+
+# Queue Definitions
+queues:
+  # Bronze Layer Queues
+  bronze_ingestion_tasks:
+    name: bronze.ingestion.tasks
+    durable: true
+    auto_delete: false
+    exclusive: false
+    arguments:
+      x-dead-letter-exchange: bronze.dlx
+      x-dead-letter-routing-key: bronze.failed
+      x-message-ttl: 3600000  # 1 hour
+
+  bronze_completed:
+    name: bronze.completed.events
+    durable: true
+    auto_delete: false
+    exclusive: false
+
+  bronze_dlq:
+    name: bronze.failed.dlq
+    durable: true
+    auto_delete: false
+    exclusive: false
+    arguments:
+      x-message-ttl: 86400000  # 24 hours
+
+  # Silver Layer Queues
+  silver_transformation_tasks:
+    name: silver.transformation.tasks
+    durable: true
+    auto_delete: false
+    exclusive: false
+    arguments:
+      x-dead-letter-exchange: silver.dlx
+      x-dead-letter-routing-key: silver.failed
+      x-message-ttl: 3600000  # 1 hour
+
+  silver_completed:
+    name: silver.completed.events
+    durable: true
+    auto_delete: false
+    exclusive: false
+
+  silver_dlq:
+    name: silver.failed.dlq
+    durable: true
+    auto_delete: false
+    exclusive: false
+    arguments:
+      x-message-ttl: 86400000  # 24 hours
+
+  # Gold Layer Queues
+  gold_dimension_tasks:
+    name: gold.dimension.tasks
+    durable: true
+    auto_delete: false
+    exclusive: false
+    arguments:
+      x-dead-letter-exchange: gold.dlx
+      x-dead-letter-routing-key: gold.failed
+      x-message-ttl: 3600000  # 1 hour
+
+  gold_fact_tasks:
+    name: gold.fact.tasks
+    durable: true
+    auto_delete: false
+    exclusive: false
+    arguments:
+      x-dead-letter-exchange: gold.dlx
+      x-dead-letter-routing-key: gold.failed
+      x-message-ttl: 3600000  # 1 hour
+
+  gold_completed:
+    name: gold.completed.events
+    durable: true
+    auto_delete: false
+    exclusive: false
+
+  gold_dlq:
+    name: gold.failed.dlq
+    durable: true
+    auto_delete: false
+    exclusive: false
+    arguments:
+      x-message-ttl: 86400000  # 24 hours
+
+# Routing Keys
+routing_keys:
+  bronze:
+    - customers
+    - sellers
+    - products
+    - orders
+    - order_items
+    - order_payments
+    - order_reviews
+
+  silver:
+    - silver.customers.completed
+    - silver.sellers.completed
+    - silver.products.completed
+    - silver.orders.completed
+    - silver.order_items.completed
+    - silver.payments.completed
+    - silver.reviews.completed
+
+  gold:
+    - gold.dimension.customer
+    - gold.dimension.product
+    - gold.dimension.seller
+    - gold.dimension.date
+    - gold.dimension.location
+    - gold.dimension.payment_type
+    - gold.fact.sales
+
+# Queue Bindings
+bindings:
+  # Bronze bindings
+  - queue: bronze.ingestion.tasks
+    exchange: bronze.exchange
+    routing_keys:
+      - customers
+      - sellers
+      - products
+      - orders
+      - order_items
+      - order_payments
+      - order_reviews
+
+  - queue: bronze.completed.events
+    exchange: bronze.exchange
+    routing_keys:
+      - bronze.completed
+
+  - queue: bronze.failed.dlq
+    exchange: bronze.dlx
+    routing_keys:
+      - bronze.failed
+
+  # Silver bindings
+  - queue: silver.transformation.tasks
+    exchange: silver.exchange
+    routing_keys:
+      - silver.*.task
+
+  - queue: silver.completed.events
+    exchange: silver.exchange
+    routing_keys:
+      - silver.*.completed
+
+  - queue: silver.failed.dlq
+    exchange: silver.dlx
+    routing_keys:
+      - silver.failed
+
+  # Gold bindings
+  - queue: gold.dimension.tasks
+    exchange: gold.exchange
+    routing_keys:
+      - gold.dimension.*
+
+  - queue: gold.fact.tasks
+    exchange: gold.exchange
+    routing_keys:
+      - gold.fact.*
+
+  - queue: gold.completed.events
+    exchange: gold.exchange
+    routing_keys:
+      - gold.*.completed
+
+  - queue: gold.failed.dlq
+    exchange: gold.dlx
+    routing_keys:
+      - gold.failed
+
+# Consumer Settings
+consumer_settings:
+  prefetch_count: 1
+  ack_mode: manual  # manual, auto
+  consumer_timeout: 600  # 10 minutes in seconds
+
+# Publisher Settings
+publisher_settings:
+  delivery_mode: 2  # persistent messages
+  content_type: application/json
+  content_encoding: utf-8
+
+# Retry Configuration
+retry_config:
+  max_retries: 3
+  retry_delay: 300  # 5 minutes in seconds
+  exponential_backoff: true
+  backoff_multiplier: 2
