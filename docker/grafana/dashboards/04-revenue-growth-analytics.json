@@ -91,7 +91,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  SUM(total_item_value) as gmv\nFROM gold.fact_sales\nWHERE \n  order_purchase_timestamp >= DATE_TRUNC('month', NOW())\n  AND order_status IN ('delivered', 'shipped', 'invoiced')\n  AND ($region = 'All' OR customer_key IN (SELECT customer_key FROM gold.dim_customer WHERE customer_region = $region));",
+          "rawSql": "WITH max_month AS (\n  SELECT DATE_TRUNC('month', MAX(order_purchase_timestamp)) as last_month\n  FROM gold.fact_sales\n)\nSELECT SUM(total_item_value) as gmv\nFROM gold.fact_sales, max_month\nWHERE order_purchase_timestamp >= last_month - INTERVAL '1 month'\n  AND order_purchase_timestamp < last_month\n  AND order_status IN ('delivered', 'shipped', 'invoiced');",
           "refId": "A",
           "sql": {
             "columns": [
@@ -170,7 +170,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  COUNT(DISTINCT order_id) as total_orders\nFROM gold.fact_sales\nWHERE \n  order_purchase_timestamp >= DATE_TRUNC('month', NOW())\n  AND order_status IN ('delivered', 'shipped', 'invoiced')\n  AND ($region = 'All' OR customer_key IN (SELECT customer_key FROM gold.dim_customer WHERE customer_region = $region));",
+          "rawSql": "WITH max_month AS (\n  SELECT DATE_TRUNC('month', MAX(order_purchase_timestamp)) as last_month\n  FROM gold.fact_sales\n)\nSELECT COUNT(DISTINCT order_id) as total_orders\nFROM gold.fact_sales, max_month\nWHERE order_purchase_timestamp >= last_month - INTERVAL '1 month'\n  AND order_purchase_timestamp < last_month\n  AND order_status IN ('delivered', 'shipped', 'invoiced');",
           "refId": "A",
           "sql": {
             "columns": [
@@ -250,7 +250,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  ROUND(AVG(total_item_value), 2) as avg_order_value\nFROM gold.fact_sales\nWHERE \n  order_purchase_timestamp >= DATE_TRUNC('month', NOW())\n  AND order_status IN ('delivered', 'shipped', 'invoiced')\n  AND ($region = 'All' OR customer_key IN (SELECT customer_key FROM gold.dim_customer WHERE customer_region = $region));",
+          "rawSql": "WITH max_month AS (\n  SELECT DATE_TRUNC('month', MAX(order_purchase_timestamp)) as last_month\n  FROM gold.fact_sales\n)\nSELECT ROUND(AVG(total_item_value), 2) as avg_order_value\nFROM gold.fact_sales, max_month\nWHERE order_purchase_timestamp >= last_month - INTERVAL '1 month'\n  AND order_purchase_timestamp < last_month\n  AND order_status IN ('delivered', 'shipped', 'invoiced');",
           "refId": "A",
           "sql": {
             "columns": [
@@ -329,7 +329,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  COUNT(DISTINCT customer_key) as active_customers\nFROM gold.fact_sales\nWHERE \n  order_purchase_timestamp >= DATE_TRUNC('month', NOW())\n  AND ($region = 'All' OR customer_key IN (SELECT customer_key FROM gold.dim_customer WHERE customer_region = $region));",
+          "rawSql": "WITH max_month AS (\n  SELECT DATE_TRUNC('month', MAX(order_purchase_timestamp)) as last_month\n  FROM gold.fact_sales\n)\nSELECT COUNT(DISTINCT customer_key) as active_customers\nFROM gold.fact_sales, max_month\nWHERE order_purchase_timestamp >= last_month - INTERVAL '1 month'\n  AND order_purchase_timestamp < last_month;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -413,7 +413,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  pt.payment_type as \"Payment Type\",\n  SUM(f.payment_value) as \"Value\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_payment_type pt ON f.payment_type_key = pt.payment_type_key\nWHERE \n  f.order_purchase_timestamp >= DATE_TRUNC('month', NOW())\nGROUP BY pt.payment_type\nORDER BY \"Value\" DESC;",
+          "rawSql": "WITH max_month AS (\n  SELECT DATE_TRUNC('month', MAX(order_purchase_timestamp)) as last_month\n  FROM gold.fact_sales\n)\nSELECT \n  pt.payment_type as \"Payment Type\",\n  SUM(f.payment_value) as \"Value\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_payment_type pt ON f.payment_type_key = pt.payment_type_key\nCROSS JOIN max_month\nWHERE f.order_purchase_timestamp >= last_month - INTERVAL '1 month'\n  AND f.order_purchase_timestamp < last_month\nGROUP BY pt.payment_type\nORDER BY \"Value\" DESC;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -533,7 +533,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n  d.full_date as time,\n  SUM(f.total_item_value) as \"GMV\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_date d ON f.order_date_key = d.date_key\nWHERE \n  d.full_date >= $__timeFrom()::date\n  AND d.full_date <= $__timeTo()::date\n  AND f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND ($region = 'All' OR f.customer_key IN (SELECT customer_key FROM gold.dim_customer WHERE customer_region = $region))\nGROUP BY d.full_date\nORDER BY d.full_date;",
+          "rawSql": "SELECT \n  DATE_TRUNC('month', order_purchase_timestamp)::timestamp as time,\n  SUM(total_item_value) as \"GMV\"\nFROM gold.fact_sales\nWHERE order_status IN ('delivered', 'shipped', 'invoiced')\nGROUP BY DATE_TRUNC('month', order_purchase_timestamp)\nORDER BY time;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -638,9 +638,9 @@
             "uid": "postgres"
           },
           "editorMode": "code",
-          "format": "time_series",
+          "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  NOW() as time,\n  d.day_name as metric,\n  COUNT(DISTINCT f.order_id) as value\nFROM gold.fact_sales f\nINNER JOIN gold.dim_date d ON f.order_date_key = d.date_key\nWHERE \n  d.full_date >= $__timeFrom()::date\n  AND d.full_date <= $__timeTo()::date\n  AND f.order_status IN ('delivered', 'shipped', 'invoiced')\nGROUP BY d.day_of_week, d.day_name\nORDER BY d.day_of_week;",
+          "rawSql": "SELECT \n  d.day_name as \"Day\",\n  COUNT(DISTINCT f.order_id) as \"Orders\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_date d ON f.order_date_key = d.date_key\nWHERE f.order_status IN ('delivered', 'shipped', 'invoiced')\nGROUP BY d.day_of_week, d.day_name\nORDER BY d.day_of_week;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -965,7 +965,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  c.customer_region as \"Region\",\n  COUNT(DISTINCT f.customer_key) as \"Customers\",\n  COUNT(DISTINCT f.order_id) as \"Orders\",\n  ROUND(AVG(total_orders), 2) as \"Avg Orders/Customer\",\n  ROUND(AVG(lifetime_value), 2) as \"Avg CLV\"\nFROM (\n  SELECT \n    customer_key,\n    COUNT(DISTINCT order_id) as total_orders,\n    SUM(total_item_value) as lifetime_value\n  FROM gold.fact_sales\n  WHERE order_status IN ('delivered', 'shipped')\n  GROUP BY customer_key\n) clv\nINNER JOIN gold.dim_customer c ON clv.customer_key = c.customer_key\nGROUP BY c.customer_region\nORDER BY \"Avg CLV\" DESC;",
+          "rawSql": "SELECT \n  c.customer_region as \"Region\",\n  COUNT(DISTINCT clv.customer_key) as \"Customers\",\n  SUM(clv.total_orders) as \"Orders\",\n  ROUND(AVG(clv.total_orders), 2) as \"Avg Orders/Customer\",\n  ROUND(AVG(clv.lifetime_value), 2) as \"Avg CLV\"\nFROM (\n  SELECT \n    customer_key,\n    COUNT(DISTINCT order_id) as total_orders,\n    SUM(total_item_value) as lifetime_value\n  FROM gold.fact_sales\n  WHERE order_status IN ('delivered', 'shipped')\n  GROUP BY customer_key\n) clv\nINNER JOIN gold.dim_customer c ON clv.customer_key = c.customer_key\nGROUP BY c.customer_region\nORDER BY \"Avg CLV\" DESC;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -1303,9 +1303,9 @@
             "uid": "postgres"
           },
           "editorMode": "code",
-          "format": "time_series",
+          "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  NOW() as time,\n  p.product_category_name_english as metric,\n  SUM(f.total_item_value) as value\nFROM gold.fact_sales f\nINNER JOIN gold.dim_product p ON f.product_key = p.product_key\nWHERE \n  f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND p.product_category_name_english IS NOT NULL\n  AND ($category = 'All' OR p.product_category_name_english = ANY(string_to_array($category, ',')))\nGROUP BY p.product_category_name_english\nORDER BY value DESC\nLIMIT 10;",
+          "rawSql": "SELECT \n  p.product_category_name_english as \"Category\",\n  SUM(f.total_item_value) as \"Revenue\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_product p ON f.product_key = p.product_key\nWHERE f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND p.product_category_name_english IS NOT NULL\nGROUP BY p.product_category_name_english\nORDER BY \"Revenue\" DESC\nLIMIT 10;",
           "refId": "A",
           "sql": {
             "columns": [
