@@ -38,7 +38,17 @@ scrape_configs:
     metrics_path: '/metrics'
     scrape_interval: 30s
 
-  # Prefect metrics (if exposed)
+  # Prefect Agent metrics
+  - job_name: 'prefect-agent'
+    static_configs:
+      - targets: ['prefect-agent:8001']
+        labels:
+          service: 'prefect-agent'
+          component: 'orchestration'
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Prefect Server metrics (if exposed)
   - job_name: 'prefect-server'
     static_configs:
       - targets: ['prefect-server:4200']
