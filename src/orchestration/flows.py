@@ -49,6 +49,7 @@ from src.modeling.dimension_builder import (
     PaymentTypeDimensionBuilder,
 )
 from src.modeling.fact_builder import FactSalesBuilder
+from src.observability.metrics import MetricsServer
 
 
 # ============================================================================
@@ -607,6 +608,22 @@ def bronze_ingestion_flow():
 
     logger.info(f"✅ Bronze ingestion completed in {execution_time:.2f}s")
 
+    # Record flow metrics
+    try:
+        metrics = MetricsServer.get_instance()
+        total_records = sum(r.get('records_loaded', 0) for r in [
+            customers_result, sellers_result, products_result,
+            orders_result, order_items_result, payments_result, reviews_result
+        ])
+        metrics.record_pipeline_execution(
+            layer='bronze',
+            status='success',
+            duration_seconds=execution_time,
+            records_processed=total_records
+        )
+    except Exception as e:
+        logger.debug(f"Failed to record flow metrics: {e}")
+
     return {
         "success": True,
         "execution_time": execution_time,
@@ -655,6 +672,22 @@ def silver_transformation_flow():
     execution_time = (datetime.now() - start_time).total_seconds()
 
     logger.info(f"✅ Silver transformation completed in {execution_time:.2f}s")
+
+    # Record flow metrics
+    try:
+        metrics = MetricsServer.get_instance()
+        total_records = sum(r.get('records_written', 0) for r in [
+            customers_result, sellers_result, products_result,
+            orders_result, order_items_result, payments_result, reviews_result
+        ])
+        metrics.record_pipeline_execution(
+            layer='silver',
+            status='success',
+            duration_seconds=execution_time,
+            records_processed=total_records
+        )
+    except Exception as e:
+        logger.debug(f"Failed to record flow metrics: {e}")
 
     return {
         "success": True,
@@ -710,6 +743,22 @@ def gold_modeling_flow():
     execution_time = (datetime.now() - start_time).total_seconds()
 
     logger.info(f"✅ Gold modeling completed in {execution_time:.2f}s")
+
+    # Record flow metrics
+    try:
+        metrics = MetricsServer.get_instance()
+        total_records = sum(r.get('records_loaded', 0) for r in [
+            customer_result, product_result, seller_result,
+            date_result, location_result, payment_type_result, fact_result
+        ])
+        metrics.record_pipeline_execution(
+            layer='gold',
+            status='success',
+            duration_seconds=execution_time,
+            records_processed=total_records
+        )
+    except Exception as e:
+        logger.debug(f"Failed to record flow metrics: {e}")
 
     return {
         "success": True,
@@ -787,6 +836,24 @@ def olist_pipeline_flow():
     logger.info(f"Total Time: {total_time:.2f}s")
     logger.info("=" * 80)
 
+    # Record complete pipeline metrics
+    try:
+        metrics = MetricsServer.get_instance()
+        # Calculate total records from all layers
+        bronze_records = sum(r.get('records_loaded', 0) for r in bronze_result.get('results', {}).values())
+        silver_records = sum(r.get('records_written', 0) for r in silver_result.get('results', {}).values())
+        gold_records = sum(r.get('records_loaded', 0) for r in gold_result.get('results', {}).values())
+        total_records = bronze_records + silver_records + gold_records
+
+        metrics.record_pipeline_execution(
+            layer='complete',
+            status='success',
+            duration_seconds=total_time,
+            records_processed=total_records
+        )
+    except Exception as e:
+        logger.debug(f"Failed to record complete pipeline metrics: {e}")
+
     return {
         "success": True,
         "total_execution_time": total_time,
@@ -802,6 +869,7 @@ def olist_pipeline_flow():
 
 if __name__ == "__main__":
     import argparse
+    import os
 
     parser = argparse.ArgumentParser(description="Olist Data Pipeline - Prefect Flows")
     parser.add_argument(
@@ -813,6 +881,10 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+
+    # Start metrics server
+    metrics_port = int(os.getenv('METRICS_PORT', '8001'))  # Use 8001 for Prefect flows
+    MetricsServer.start_server(port=metrics_port)
 
     print(f"\n🚀 Running {args.flow} flow...\n")
 

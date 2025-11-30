@@ -49,6 +49,7 @@ from src.modeling.dimension_builder import (
     PaymentTypeDimensionBuilder,
 )
 from src.modeling.fact_builder import FactSalesBuilder
+from src.observability.metrics import MetricsServer
 
 
 class PipelineOrchestrator:
@@ -56,6 +57,13 @@ class PipelineOrchestrator:
 
     def __init__(self):
         self.results = {}
+
+        # Initialize metrics (fail-safe)
+        try:
+            self.metrics = MetricsServer.get_instance()
+        except Exception as e:
+            print(f"Warning: Failed to initialize metrics: {e}")
+            self.metrics = None
 
     def run_bronze_layer(self) -> Dict:
         """Execute Bronze layer ingestion."""
@@ -105,6 +113,19 @@ class PipelineOrchestrator:
         print(f"  Total records ingested: {total_records:,}")
         print(f"  Execution time: {execution_time:.2f}s")
         print(f"{'=' * 80}\n")
+
+        # Record pipeline-level metrics
+        if self.metrics:
+            try:
+                success = all(r["success"] for r in results.values())
+                self.metrics.record_pipeline_execution(
+                    layer='bronze',
+                    status='success' if success else 'failed',
+                    duration_seconds=execution_time,
+                    records_processed=total_records
+                )
+            except Exception as e:
+                print(f"Warning: Failed to record metrics: {e}")
 
         return {
             "success": all(r["success"] for r in results.values()),
@@ -157,6 +178,19 @@ class PipelineOrchestrator:
         print(f"  Total records transformed: {total_records:,}")
         print(f"  Execution time: {execution_time:.2f}s")
         print(f"{'=' * 80}\n")
+
+        # Record pipeline-level metrics
+        if self.metrics:
+            try:
+                success = all(r["success"] for r in results.values())
+                self.metrics.record_pipeline_execution(
+                    layer='silver',
+                    status='success' if success else 'failed',
+                    duration_seconds=execution_time,
+                    records_processed=total_records
+                )
+            except Exception as e:
+                print(f"Warning: Failed to record metrics: {e}")
 
         return {
             "success": all(r["success"] for r in results.values()),
@@ -233,6 +267,19 @@ class PipelineOrchestrator:
         print(f"  Execution time: {execution_time:.2f}s")
         print(f"{'=' * 80}\n")
 
+        # Record pipeline-level metrics
+        if self.metrics:
+            try:
+                success = all(r["success"] for r in results.values())
+                self.metrics.record_pipeline_execution(
+                    layer='gold',
+                    status='success' if success else 'failed',
+                    duration_seconds=execution_time,
+                    records_processed=total_records
+                )
+            except Exception as e:
+                print(f"Warning: Failed to record metrics: {e}")
+
         return {
             "success": all(r["success"] for r in results.values()),
             "results": results,
@@ -300,6 +347,23 @@ class PipelineOrchestrator:
         )
         print(f"\n{'=' * 90}\n")
 
+        # Record complete pipeline metrics
+        if self.metrics:
+            try:
+                total_records = (
+                    bronze_result['total_records'] +
+                    silver_result['total_records'] +
+                    gold_result['total_records']
+                )
+                self.metrics.record_pipeline_execution(
+                    layer='complete',
+                    status='success',
+                    duration_seconds=total_time,
+                    records_processed=total_records
+                )
+            except Exception as e:
+                print(f"Warning: Failed to record metrics: {e}")
+
         return {
             "success": True,
             "total_execution_time": total_time,
@@ -325,6 +389,11 @@ def main():
     )
 
     args = parser.parse_args()
+
+    # Start metrics server
+    import os
+    metrics_port = int(os.getenv('METRICS_PORT', '8000'))
+    MetricsServer.start_server(port=metrics_port)
 
     orchestrator = PipelineOrchestrator()
 
