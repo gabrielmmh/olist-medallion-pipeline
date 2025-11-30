@@ -85,21 +85,29 @@ docker compose exec postgres psql -U olist -d olist_db -c "\dn"
 ### 2.1 Executar Pipeline
 
 ```bash
-docker compose up pipeline
+# Opção 1: Via Makefile (recomendado)
+make pipeline
+
+# Opção 2: Via Docker Compose
+docker compose run --rm pipeline python -m src.orchestration.pipeline --layer all
 ```
 
-**Tempo esperado:** 2-5 minutos
+**Tempo esperado:** 2-5 minutos (Gold layer pode levar ~10-15 min na primeira execução)
 
 **Resultado esperado:**
 ```
-pipeline  | [INFO] Starting Bronze ingestion...
-pipeline  | [INFO] Ingested 99441 records from customers
-...
-pipeline  | [INFO] Starting Silver transformation...
-...
-pipeline  | [INFO] Starting Gold modeling...
-pipeline  | [INFO] Built fact: fact_sales (111735 records)
-pipeline  | [INFO] Pipeline completed successfully
+============================================================
+OLIST DATA PIPELINE - Starting execution
+============================================================
+[INFO] Starting Bronze ingestion...
+[INFO] Bronze layer completed: 549874 records in 14.23s
+[INFO] Starting Silver transformation...
+[INFO] Silver layer completed: 190863 records in 41.56s
+[INFO] Starting Gold modeling...
+[INFO] Gold layer completed: 253295 records in 623.45s
+============================================================
+PIPELINE COMPLETED SUCCESSFULLY
+============================================================
 ```
 
 ### 2.2 Validar Dados no Banco
@@ -155,8 +163,8 @@ Gold:    ~253.295 registros total (7 tabelas)
 
 ```bash
 # Executar pipeline 2x seguidas
-docker compose up pipeline
-docker compose up pipeline
+make pipeline
+make pipeline
 
 # Verificar que contagens permanecem iguais
 docker compose exec postgres psql -U olist -d olist_db \
@@ -195,7 +203,9 @@ gold-worker-2    Up
 ### 3.3 Executar Pipeline
 
 ```bash
-docker compose up pipeline
+make pipeline
+# ou
+docker compose run --rm pipeline python -m src.orchestration.pipeline --layer all
 ```
 
 ### 3.4 Monitorar RabbitMQ

@@ -56,4 +56,4 @@ RUN useradd -m -u 1000 pipeline && \
 USER pipeline
 
 # Default command (can be overridden in docker-compose)
-CMD ["python", "-m", "src.orchestration.prefect_pipeline"]
+CMD ["python", "-m", "src.orchestration.pipeline", "--layer", "all"]
