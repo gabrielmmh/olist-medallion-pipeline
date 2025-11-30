@@ -516,7 +516,7 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 9,
+        "h": 14,
         "w": 24,
         "x": 0,
         "y": 9
@@ -544,7 +544,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n  DATE_TRUNC('day', order_purchase_timestamp) as time,\n  SUM(total_item_value) as \"GMV\"\nFROM gold.fact_sales\nWHERE \n  order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND order_purchase_timestamp <= $__timeTo()::timestamp\n  AND order_status IN ('delivered', 'shipped', 'invoiced')\n  AND ($region = 'All' OR customer_key IN (\n    SELECT customer_key FROM gold.dim_customer WHERE customer_region = ANY(string_to_array($region, ','))\n  ))\nGROUP BY time\nORDER BY time;",
+          "rawSql": "SELECT \n  DATE_TRUNC('day', order_purchase_timestamp)::timestamp as time,\n  SUM(total_item_value) as \"GMV\"\nFROM gold.fact_sales\nWHERE order_status IN ('delivered', 'shipped', 'invoiced')\nGROUP BY DATE_TRUNC('day', order_purchase_timestamp)\nORDER BY time;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -623,10 +623,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 9,
+        "h": 12,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 23
       },
       "id": 7,
       "options": {
@@ -651,7 +651,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n  DATE_TRUNC('day', order_purchase_timestamp) as time,\n  order_status,\n  COUNT(DISTINCT order_id) as value\nFROM gold.fact_sales\nWHERE \n  order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND order_purchase_timestamp <= $__timeTo()::timestamp\nGROUP BY time, order_status\nORDER BY time;",
+          "rawSql": "SELECT \n  DATE_TRUNC('day', order_purchase_timestamp)::timestamp as time,\n  order_status,\n  COUNT(DISTINCT order_id) as value\nFROM gold.fact_sales\nGROUP BY DATE_TRUNC('day', order_purchase_timestamp), order_status\nORDER BY time;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -730,10 +730,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 9,
+        "h": 12,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 23
       },
       "id": 8,
       "options": {
@@ -758,7 +758,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n  DATE_TRUNC('day', order_purchase_timestamp) as time,\n  COUNT(DISTINCT customer_key) as \"Active Customers\"\nFROM gold.fact_sales\nWHERE \n  order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND order_purchase_timestamp <= $__timeTo()::timestamp\nGROUP BY time\nORDER BY time;",
+          "rawSql": "SELECT \n  DATE_TRUNC('day', order_purchase_timestamp)::timestamp as time,\n  COUNT(DISTINCT customer_key) as \"Active Customers\"\nFROM gold.fact_sales\nGROUP BY DATE_TRUNC('day', order_purchase_timestamp)\nORDER BY time;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -850,23 +850,31 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 8,
         "x": 0,
-        "y": 28
+        "y": 36
       },
       "id": 9,
       "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": ["sum"],
-          "displayMode": "table",
+          "calcs": [],
+          "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "stacking": "none",
         "tooltip": {
           "mode": "single",
           "sort": "none"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -876,9 +884,9 @@
             "uid": "postgres"
           },
           "editorMode": "code",
-          "format": "time_series",
+          "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  NOW() as time,\n  l.region,\n  SUM(f.total_item_value) as value\nFROM gold.fact_sales f\nINNER JOIN gold.dim_location l ON f.location_key = l.location_key\nWHERE \n  f.order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND f.order_purchase_timestamp <= $__timeTo()::timestamp\n  AND f.order_status IN ('delivered', 'shipped', 'invoiced')\nGROUP BY l.region\nORDER BY value DESC;",
+          "rawSql": "SELECT \n  l.region as \"Region\",\n  SUM(f.total_item_value) as \"Revenue\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_location l ON f.location_key = l.location_key\nWHERE f.order_status IN ('delivered', 'shipped', 'invoiced')\nGROUP BY l.region\nORDER BY \"Revenue\" DESC;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -900,21 +908,7 @@
         }
       ],
       "title": "Revenue by Region",
-      "transformations": [
-        {
-          "id": "sortBy",
-          "options": {
-            "fields": {},
-            "sort": [
-              {
-                "desc": true,
-                "field": "value"
-              }
-            ]
-          }
-        }
-      ],
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -971,23 +965,31 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 8,
         "x": 8,
-        "y": 28
+        "y": 36
       },
       "id": 10,
       "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": ["sum"],
+          "calcs": [],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "stacking": "none",
         "tooltip": {
           "mode": "single",
           "sort": "none"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -997,9 +999,9 @@
             "uid": "postgres"
           },
           "editorMode": "code",
-          "format": "time_series",
+          "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  NOW() as time,\n  p.product_category_name_english as metric,\n  SUM(f.total_item_value) as value\nFROM gold.fact_sales f\nINNER JOIN gold.dim_product p ON f.product_key = p.product_key\nWHERE \n  f.order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND f.order_purchase_timestamp <= $__timeTo()::timestamp\n  AND f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND p.product_category_name_english IS NOT NULL\nGROUP BY p.product_category_name_english\nORDER BY value DESC\nLIMIT 10;",
+          "rawSql": "SELECT \n  p.product_category_name_english as \"Category\",\n  SUM(f.total_item_value) as \"GMV\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_product p ON f.product_key = p.product_key\nWHERE f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND p.product_category_name_english IS NOT NULL\nGROUP BY p.product_category_name_english\nORDER BY \"GMV\" DESC\nLIMIT 10;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -1021,7 +1023,7 @@
         }
       ],
       "title": "Top 10 Categories by GMV",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -1112,7 +1114,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  c.customer_state as \"State\",\n  SUM(f.total_item_value) as \"GMV\",\n  COUNT(DISTINCT f.order_id) as \"Orders\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_customer c ON f.customer_key = c.customer_key\nWHERE \n  f.order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND f.order_purchase_timestamp <= $__timeTo()::timestamp\n  AND f.order_status IN ('delivered', 'shipped', 'invoiced')\nGROUP BY c.customer_state\nORDER BY \"GMV\" DESC\nLIMIT 15;",
+          "rawSql": "SELECT \n  c.customer_state as \"State\",\n  SUM(f.total_item_value) as \"GMV\",\n  COUNT(DISTINCT f.order_id) as \"Orders\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_customer c ON f.customer_key = c.customer_key\nWHERE f.order_status IN ('delivered', 'shipped', 'invoiced')\nGROUP BY c.customer_state\nORDER BY \"GMV\" DESC\nLIMIT 15;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -1259,7 +1261,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  COUNT(*) as \"Total Deliveries\",\n  SUM(CASE WHEN is_late_delivery THEN 1 ELSE 0 END) as \"Late Deliveries\",\n  ROUND(SUM(CASE WHEN is_late_delivery THEN 1 ELSE 0 END)::DECIMAL / NULLIF(COUNT(*), 0) * 100, 2) as \"Late Delivery %\",\n  ROUND(AVG(delivery_days), 2) as \"Avg Delivery Days\"\nFROM gold.fact_sales\nWHERE \n  order_status = 'delivered'\n  AND delivery_date_key IS NOT NULL\n  AND order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND order_purchase_timestamp <= $__timeTo()::timestamp;",
+          "rawSql": "SELECT \n  COUNT(*) as \"Total Deliveries\",\n  SUM(CASE WHEN is_late_delivery THEN 1 ELSE 0 END) as \"Late Deliveries\",\n  ROUND(SUM(CASE WHEN is_late_delivery THEN 1 ELSE 0 END)::DECIMAL / NULLIF(COUNT(*), 0) * 100, 2) as \"Late Delivery %\",\n  ROUND(AVG(delivery_days), 2) as \"Avg Delivery Days\"\nFROM gold.fact_sales\nWHERE order_status = 'delivered'\n  AND delivery_date_key IS NOT NULL;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -1342,7 +1344,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  pt.payment_type as \"Payment Type\",\n  COUNT(*) as \"Count\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_payment_type pt ON f.payment_type_key = pt.payment_type_key\nWHERE \n  f.order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND f.order_purchase_timestamp <= $__timeTo()::timestamp\nGROUP BY pt.payment_type\nORDER BY \"Count\" DESC;",
+          "rawSql": "SELECT \n  pt.payment_type as \"Payment Type\",\n  COUNT(*) as \"Count\"\nFROM gold.fact_sales f\nINNER JOIN gold.dim_payment_type pt ON f.payment_type_key = pt.payment_type_key\nGROUP BY pt.payment_type\nORDER BY \"Count\" DESC;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -1428,16 +1430,24 @@
       },
       "id": 14,
       "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": ["sum"],
-          "displayMode": "table",
+          "calcs": [],
+          "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
+        "orientation": "vertical",
+        "showValue": "always",
+        "stacking": "none",
         "tooltip": {
           "mode": "single",
           "sort": "desc"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -1447,9 +1457,9 @@
             "uid": "postgres"
           },
           "editorMode": "code",
-          "format": "time_series",
+          "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n  NOW() as time,\n  CAST(review_score AS TEXT) as metric,\n  COUNT(*) as value\nFROM gold.fact_sales\nWHERE \n  review_score IS NOT NULL\n  AND order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND order_purchase_timestamp <= $__timeTo()::timestamp\nGROUP BY review_score\nORDER BY review_score DESC;",
+          "rawSql": "SELECT \n  CAST(review_score AS TEXT) as \"Score\",\n  COUNT(*) as \"Count\"\nFROM gold.fact_sales\nWHERE review_score IS NOT NULL\nGROUP BY review_score\nORDER BY review_score DESC;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -1471,7 +1481,7 @@
         }
       ],
       "title": "Review Score Distribution",
-      "type": "timeseries"
+      "type": "barchart"
     }
   ],
   "refresh": "5m",
