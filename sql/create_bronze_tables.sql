@@ -2,8 +2,6 @@
 -- Bronze Layer Tables - Olist E-Commerce
 -- ========================================
 -- Raw data tables (unchanged from source)
--- Created: 2025-11-14
--- Author: Colaborador A
 
 -- Drop existing tables if they exist (for development)
 DROP TABLE IF EXISTS bronze.raw_customers CASCADE;
