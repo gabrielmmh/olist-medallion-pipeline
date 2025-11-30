@@ -111,13 +111,15 @@ make db-reset       # Resetar banco (apaga todos os dados)
 make create-tables  # Criar todas as tabelas (Bronze, Silver, Gold)
 ```
 
-### Pipeline
+### Pipeline (Prefect Flows)
 ```bash
 make bronze         # Executar apenas camada Bronze
 make silver         # Executar apenas camada Silver
 make gold           # Executar apenas camada Gold
 make shell          # Abrir shell no container do pipeline
 ```
+
+> **Nota:** O pipeline utiliza Prefect 2.x para orquestração. Acompanhe as execuções em http://localhost:4200
 
 ### Desenvolvimento
 ```bash
@@ -170,7 +172,7 @@ O projeto inclui 4 dashboards para monitoramento:
 │   ├── ingestion/          # Camada Bronze
 │   ├── transformation/     # Camada Silver
 │   ├── modeling/           # Camada Gold
-│   └── orchestration/      # Orquestração do pipeline
+│   └── orchestration/      # Orquestração com Prefect
 ├── sql/                    # Definições de schema SQL
 ├── tests/                  # Testes unitários e de integração
 ├── docker/                 # Configs do Prometheus e Grafana
