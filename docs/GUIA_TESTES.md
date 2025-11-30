@@ -157,16 +157,16 @@ UNION ALL SELECT 'dim_payment_type', COUNT(*) FROM gold.dim_payment_type;
 
 **Resultado esperado:**
 ```
-Bronze:  ~549.874 registros total (7 tabelas)
-Silver:  ~190.863 registros total (7 tabelas consolidadas)
-Gold:    ~253.295 registros total (7 tabelas)
-  - fact_sales: ~111.735 registros
-  - dim_customer: ~99.441 registros
-  - dim_product: ~32.951 registros
-  - dim_seller: ~3.095 registros
-  - dim_date: ~1.827 registros
-  - dim_location: ~4.310 registros
-  - dim_payment_type: ~26 registros
+Bronze:  549.874 registros total (7 tabelas)
+Silver:  549.863 registros total (7 tabelas)
+Gold:    253.385 registros total (7 tabelas)
+  - fact_sales: 111.735 registros
+  - dim_customer: 99.441 registros
+  - dim_product: 32.951 registros
+  - dim_seller: 3.095 registros
+  - dim_date: 1.827 registros
+  - dim_location: 4.310 registros
+  - dim_payment_type: 26 registros
 ```
 
 ### 2.3 Validar Idempotência
@@ -355,9 +355,9 @@ LIMIT 10;
 - [ ] Idempotência validada
 
 ### Dados
-- [ ] Bronze: ~549.874 registros
-- [ ] Silver: ~190.863 registros
-- [ ] Gold: ~253.295 registros
+- [ ] Bronze: 549.874 registros
+- [ ] Silver: 549.863 registros
+- [ ] Gold: 253.385 registros
 - [ ] Integridade referencial válida
 - [ ] Sem duplicatas em dimensões
 

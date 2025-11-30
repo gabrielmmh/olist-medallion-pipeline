@@ -86,9 +86,9 @@ make test
 
 | Camada | Registros | Tempo |
 |--------|-----------|-------|
-| Bronze | 549.874 | ~30s |
-| Silver | 190.863 | ~58s |
-| Gold | 253.295 | ~12s |
+| Bronze | 549.874 | ~25s |
+| Silver | 549.863 | ~45s |
+| Gold | 253.385 | ~10s |
 | Testes | 95/95 (100%) | - |
 
 ---

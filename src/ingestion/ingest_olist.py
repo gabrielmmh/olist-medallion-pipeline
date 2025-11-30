@@ -18,6 +18,7 @@ from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 from pydantic import BaseModel
+from sqlalchemy import text
 
 from src.common.database import get_db
 from src.common.logger import PipelineLogger
@@ -230,7 +231,12 @@ class BronzeIngestion:
             # to avoid PostgreSQL parameter limit (32767)
             chunksize = 100 if table_name == "raw_order_reviews" else 1000
 
-            # Insert with append (don't replace existing data)
+            # Truncate table first for idempotency (same pattern as Silver/Gold)
+            with self.db.get_connection() as conn:
+                conn.execute(text(f"TRUNCATE TABLE bronze.{table_name} CASCADE;"))
+                conn.commit()
+
+            # Insert with append after truncate
             rows_inserted = self.db.insert_dataframe(
                 df=df,
                 table_name=table_name,
