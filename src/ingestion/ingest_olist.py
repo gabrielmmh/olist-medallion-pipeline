@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from src.common.database import get_db
 from src.common.logger import PipelineLogger
 from src.ingestion.validators import validate_csv_file, ValidationResult
+from src.observability.metrics import MetricsServer
 
 
 class IngestionResult(BaseModel):
@@ -98,6 +99,13 @@ class BronzeIngestion:
             task_name="bronze_ingestion",
         )
 
+        # Initialize metrics (fail-safe)
+        try:
+            self.metrics = MetricsServer.get_instance()
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize metrics: {e}")
+            self.metrics = None
+
     def validate_csv(self, file_path: Path, dataset_name: str) -> ValidationResult:
         """
         Validate a CSV file before ingestion.
@@ -171,6 +179,17 @@ class BronzeIngestion:
                     duplicates=duplicates_count,
                     action="removing_duplicates",
                 )
+
+                # Record rejected records metric
+                if self.metrics:
+                    try:
+                        self.metrics.bronze_records_rejected.labels(
+                            dataset=dataset_name,
+                            reason='duplicate'
+                        ).inc(duplicates_count)
+                    except Exception:
+                        pass
+
                 df = df.drop_duplicates(subset=["review_id"], keep="first")
 
         self.logger.info(
@@ -225,6 +244,16 @@ class BronzeIngestion:
                 table=f"bronze.{table_name}",
                 rows_inserted=rows_inserted,
             )
+
+            # Record ingestion metrics
+            if self.metrics:
+                try:
+                    self.metrics.bronze_records_ingested.labels(
+                        dataset=dataset_name,
+                        table=table_name
+                    ).inc(rows_inserted)
+                except Exception as e:
+                    self.logger.debug(f"Failed to record ingestion metrics: {e}")
 
             return rows_inserted
 
@@ -306,6 +335,18 @@ class BronzeIngestion:
             execution_time = (datetime.now() - start_time).total_seconds()
             result.execution_time_seconds = execution_time
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_bronze_ingestion_success(
+                        dataset=dataset_name,
+                        table=table_name,
+                        records_count=result.records_inserted,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             self.logger.log_execution_end(
                 success=True,
                 dataset=dataset_name,
@@ -317,6 +358,17 @@ class BronzeIngestion:
         except Exception as e:
             result.error_message = str(e)
             result.success = False
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_bronze_ingestion_failure(
+                        dataset=dataset_name,
+                        table=table_name,
+                        error_type=type(e).__name__
+                    )
+                except Exception as metric_error:
+                    self.logger.debug(f"Failed to record failure metrics: {metric_error}")
 
             self.logger.log_execution_end(
                 success=False,

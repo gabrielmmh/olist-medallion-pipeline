@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.database import get_db
 from src.common.logger import PipelineLogger
+from src.observability.metrics import MetricsServer
 
 
 class DimensionBuilder:
@@ -31,6 +32,13 @@ class DimensionBuilder:
         self.logger = PipelineLogger(
             pipeline_name="olist_pipeline", task_name="gold_dimension_build"
         )
+
+        # Initialize metrics (fail-safe)
+        try:
+            self.metrics = MetricsServer.get_instance()
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize metrics: {e}")
+            self.metrics = None
 
     def log_load(
         self,
@@ -125,6 +133,18 @@ class CustomerDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_customer built: {records_loaded} records")
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_success(
+                        table_name="dim_customer",
+                        table_type="dimension",
+                        records_count=records_loaded,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_loaded": records_loaded,
@@ -144,6 +164,17 @@ class CustomerDimensionBuilder(DimensionBuilder):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_failure(
+                        table_name="dim_customer",
+                        table_type="dimension",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e)}
 
@@ -203,6 +234,18 @@ class ProductDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_product built: {records_loaded} records")
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_success(
+                        table_name="dim_product",
+                        table_type="dimension",
+                        records_count=records_loaded,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_loaded": records_loaded,
@@ -222,6 +265,17 @@ class ProductDimensionBuilder(DimensionBuilder):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_failure(
+                        table_name="dim_product",
+                        table_type="dimension",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e)}
 
@@ -277,6 +331,18 @@ class SellerDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_seller built: {records_loaded} records")
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_success(
+                        table_name="dim_seller",
+                        table_type="dimension",
+                        records_count=records_loaded,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_loaded": records_loaded,
@@ -296,6 +362,17 @@ class SellerDimensionBuilder(DimensionBuilder):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_failure(
+                        table_name="dim_seller",
+                        table_type="dimension",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e)}
 
@@ -369,6 +446,18 @@ class DateDimensionBuilder(DimensionBuilder):
                 f"dim_date built: {records_loaded} dates ({start_year}-{end_year})"
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_success(
+                        table_name="dim_date",
+                        table_type="dimension",
+                        records_count=records_loaded,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_loaded": records_loaded,
@@ -388,6 +477,17 @@ class DateDimensionBuilder(DimensionBuilder):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_failure(
+                        table_name="dim_date",
+                        table_type="dimension",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e)}
 
@@ -449,6 +549,18 @@ class LocationDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_location built: {records_loaded} locations")
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_success(
+                        table_name="dim_location",
+                        table_type="dimension",
+                        records_count=records_loaded,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_loaded": records_loaded,
@@ -468,6 +580,17 @@ class LocationDimensionBuilder(DimensionBuilder):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_failure(
+                        table_name="dim_location",
+                        table_type="dimension",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e)}
 
@@ -539,6 +662,18 @@ class PaymentTypeDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_payment_type built: {records_loaded} payment types")
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_success(
+                        table_name="dim_payment_type",
+                        table_type="dimension",
+                        records_count=records_loaded,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_loaded": records_loaded,
@@ -558,5 +693,16 @@ class PaymentTypeDimensionBuilder(DimensionBuilder):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_failure(
+                        table_name="dim_payment_type",
+                        table_type="dimension",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e)}

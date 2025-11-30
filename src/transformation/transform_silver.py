@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.database import get_db
 from src.common.logger import PipelineLogger
+from src.observability.metrics import MetricsServer
 
 
 class SilverTransformer:
@@ -35,6 +36,13 @@ class SilverTransformer:
         self.logger = PipelineLogger(
             pipeline_name="olist_pipeline", task_name="silver_transformation"
         )
+
+        # Initialize metrics (fail-safe)
+        try:
+            self.metrics = MetricsServer.get_instance()
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize metrics: {e}")
+            self.metrics = None
 
     def log_transformation(
         self,
@@ -191,6 +199,20 @@ class CustomersTransformer(SilverTransformer):
                 status="success",
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_success(
+                        source_table="bronze.raw_customers",
+                        target_table="silver.customers",
+                        transformer="customers",
+                        records_count=records_written,
+                        duration_seconds=execution_time,
+                        records_rejected=duplicates_removed
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_read": records_read,
@@ -214,6 +236,16 @@ class CustomersTransformer(SilverTransformer):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_failure(
+                        transformer="customers",
+                        error_type=type(e).__name__
+                    )
+                except Exception as metric_error:
+                    self.logger.debug(f"Failed to record failure metrics: {metric_error}")
 
             return {"success": False, "error": str(e), "execution_time": execution_time}
 
@@ -311,6 +343,19 @@ class SellersTransformer(SilverTransformer):
                 f"Sellers transformation completed: {records_written} records"
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_success(
+                        source_table="bronze.raw_sellers",
+                        target_table="silver.sellers",
+                        transformer="sellers",
+                        records_count=records_written,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_read": records_read,
@@ -333,6 +378,16 @@ class SellersTransformer(SilverTransformer):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_failure(
+                        transformer="sellers",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e), "execution_time": execution_time}
 
@@ -435,6 +490,19 @@ class ProductsTransformer(SilverTransformer):
                 f"Products transformation completed: {records_written} records"
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_success(
+                        source_table="bronze.raw_products",
+                        target_table="silver.products",
+                        transformer="products",
+                        records_count=records_written,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_read": records_read,
@@ -457,6 +525,16 @@ class ProductsTransformer(SilverTransformer):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_failure(
+                        transformer="products",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e), "execution_time": execution_time}
 
@@ -558,6 +636,19 @@ class OrdersTransformer(SilverTransformer):
                 f"Orders transformation completed: {records_written} records"
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_success(
+                        source_table="bronze.raw_orders",
+                        target_table="silver.orders",
+                        transformer="orders",
+                        records_count=records_written,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_read": records_read,
@@ -580,6 +671,16 @@ class OrdersTransformer(SilverTransformer):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_failure(
+                        transformer="orders",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e), "execution_time": execution_time}
 
@@ -648,6 +749,19 @@ class OrderItemsTransformer(SilverTransformer):
                 f"Order items transformation completed: {records_written} records"
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_success(
+                        source_table="bronze.raw_order_items",
+                        target_table="silver.order_items",
+                        transformer="order_items",
+                        records_count=records_written,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_read": records_read,
@@ -670,6 +784,16 @@ class OrderItemsTransformer(SilverTransformer):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_failure(
+                        transformer="order_items",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e), "execution_time": execution_time}
 
@@ -748,6 +872,20 @@ class PaymentsTransformer(SilverTransformer):
                 f"Payments transformation completed: {records_written} records"
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_success(
+                        source_table="bronze.raw_order_payments",
+                        target_table="silver.order_payments",
+                        transformer="payments",
+                        records_count=records_written,
+                        duration_seconds=execution_time,
+                        records_rejected=rejected_count
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_read": records_read,
@@ -770,6 +908,16 @@ class PaymentsTransformer(SilverTransformer):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_failure(
+                        transformer="payments",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e), "execution_time": execution_time}
 
@@ -851,6 +999,19 @@ class ReviewsTransformer(SilverTransformer):
                 f"Reviews transformation completed: {records_written} records"
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_success(
+                        source_table="bronze.raw_order_reviews",
+                        target_table="silver.order_reviews",
+                        transformer="reviews",
+                        records_count=records_written,
+                        duration_seconds=execution_time
+                    )
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_read": records_read,
@@ -873,6 +1034,16 @@ class ReviewsTransformer(SilverTransformer):
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_silver_transformation_failure(
+                        transformer="reviews",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e), "execution_time": execution_time}
 

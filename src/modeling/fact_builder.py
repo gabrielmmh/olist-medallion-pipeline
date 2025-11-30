@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.database import get_db
 from src.common.logger import PipelineLogger
+from src.observability.metrics import MetricsServer
 
 
 class FactSalesBuilder:
@@ -31,6 +32,13 @@ class FactSalesBuilder:
         self.logger = PipelineLogger(
             pipeline_name="olist_pipeline", task_name="gold_fact_build"
         )
+
+        # Initialize metrics (fail-safe)
+        try:
+            self.metrics = MetricsServer.get_instance()
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize metrics: {e}")
+            self.metrics = None
 
     def log_load(
         self,
@@ -349,6 +357,23 @@ class FactSalesBuilder:
                 f"fact_sales built: {records_loaded} records, {records_rejected} rejected"
             )
 
+            # Record success metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_success(
+                        table_name="fact_sales",
+                        table_type="fact",
+                        records_count=records_loaded,
+                        duration_seconds=execution_time
+                    )
+                    if records_rejected > 0:
+                        self.metrics.gold_records_rejected.labels(
+                            table_name="fact_sales",
+                            reason="missing_dimension_keys"
+                        ).inc(records_rejected)
+                except Exception as e:
+                    self.logger.debug(f"Failed to record success metrics: {e}")
+
             return {
                 "success": True,
                 "records_loaded": records_loaded,
@@ -369,5 +394,16 @@ class FactSalesBuilder:
                 status="failed",
                 error_message=str(e),
             )
+
+            # Record failure metrics
+            if self.metrics:
+                try:
+                    self.metrics.record_gold_build_failure(
+                        table_name="fact_sales",
+                        table_type="fact",
+                        error_type=type(e).__name__
+                    )
+                except Exception:
+                    pass
 
             return {"success": False, "error": str(e)}
