@@ -98,7 +98,7 @@ docker compose exec postgres psql -U olist -d olist_db -c "\dn"
 
 ---
 
-## 2. Teste do Pipeline Síncrono
+## 2. Teste do Pipeline (Prefect)
 
 ### 2.1 Executar Pipeline
 
@@ -107,25 +107,35 @@ docker compose exec postgres psql -U olist -d olist_db -c "\dn"
 make pipeline
 
 # Opção 2: Via Docker Compose
-docker compose run --rm pipeline python -m src.orchestration.pipeline --layer all
+docker compose run --rm pipeline python -m src.orchestration.flows --flow full
 ```
 
 **Tempo esperado:** 2-5 minutos (Gold layer pode levar ~10-15 min na primeira execução)
 
+**Acompanhar execução:** Acesse http://localhost:4200 para ver o Prefect UI
+
 **Resultado esperado:**
 ```
-============================================================
-OLIST DATA PIPELINE - Starting execution
-============================================================
-[INFO] Starting Bronze ingestion...
-[INFO] Bronze layer completed: 549874 records in 14.23s
-[INFO] Starting Silver transformation...
-[INFO] Silver layer completed: 190863 records in 41.56s
-[INFO] Starting Gold modeling...
-[INFO] Gold layer completed: 253295 records in 623.45s
-============================================================
-PIPELINE COMPLETED SUCCESSFULLY
-============================================================
+🚀 Running full flow...
+
+================================================================================
+🚀 STARTING OLIST E-COMMERCE DATA PIPELINE
+================================================================================
+📥 STEP 1: Bronze Layer Ingestion
+🔵 Starting Bronze Layer Ingestion Flow
+✅ Bronze ingestion completed in 14.23s
+
+🔄 STEP 2: Silver Layer Transformation
+🥈 Starting Silver Layer Transformation Flow
+✅ Silver transformation completed in 41.56s
+
+⭐ STEP 3: Gold Layer Modeling
+🌟 Starting Gold Layer Modeling Flow
+✅ Gold modeling completed in 623.45s
+
+================================================================================
+✅ PIPELINE COMPLETED SUCCESSFULLY!
+================================================================================
 ```
 
 ### 2.2 Validar Dados no Banco
@@ -236,7 +246,7 @@ gold-worker-2    Up
 ```bash
 make pipeline
 # ou
-docker compose run --rm pipeline python -m src.orchestration.pipeline --layer all
+docker compose run --rm pipeline python -m src.orchestration.flows --flow full
 ```
 
 ### 3.5 Monitorar RabbitMQ
