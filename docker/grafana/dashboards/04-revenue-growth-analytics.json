@@ -1305,7 +1305,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n  NOW() as time,\n  p.category_name_english as metric,\n  SUM(f.total_item_value) as value\nFROM gold.fact_sales f\nINNER JOIN gold.dim_product p ON f.product_key = p.product_key\nWHERE \n  f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND p.category_name_english IS NOT NULL\n  AND ($category = 'All' OR p.category_name_english = ANY(string_to_array($category, ',')))\nGROUP BY p.category_name_english\nORDER BY value DESC\nLIMIT 10;",
+          "rawSql": "SELECT \n  NOW() as time,\n  p.product_category_name_english as metric,\n  SUM(f.total_item_value) as value\nFROM gold.fact_sales f\nINNER JOIN gold.dim_product p ON f.product_key = p.product_key\nWHERE \n  f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND p.product_category_name_english IS NOT NULL\n  AND ($category = 'All' OR p.product_category_name_english = ANY(string_to_array($category, ',')))\nGROUP BY p.product_category_name_english\nORDER BY value DESC\nLIMIT 10;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -1736,14 +1736,14 @@
           "type": "postgres",
           "uid": "postgres"
         },
-        "definition": "SELECT DISTINCT category_name_english FROM gold.dim_product WHERE category_name_english IS NOT NULL ORDER BY category_name_english;",
+        "definition": "SELECT DISTINCT product_category_name_english FROM gold.dim_product WHERE product_category_name_english IS NOT NULL ORDER BY product_category_name_english;",
         "hide": 0,
         "includeAll": true,
         "label": "Category",
         "multi": false,
         "name": "category",
         "options": [],
-        "query": "SELECT DISTINCT category_name_english FROM gold.dim_product WHERE category_name_english IS NOT NULL ORDER BY category_name_english;",
+        "query": "SELECT DISTINCT product_category_name_english FROM gold.dim_product WHERE product_category_name_english IS NOT NULL ORDER BY product_category_name_english;",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,

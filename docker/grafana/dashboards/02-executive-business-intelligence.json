@@ -999,7 +999,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n  NOW() as time,\n  p.category_name_english as metric,\n  SUM(f.total_item_value) as value\nFROM gold.fact_sales f\nINNER JOIN gold.dim_product p ON f.product_key = p.product_key\nWHERE \n  f.order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND f.order_purchase_timestamp <= $__timeTo()::timestamp\n  AND f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND p.category_name_english IS NOT NULL\nGROUP BY p.category_name_english\nORDER BY value DESC\nLIMIT 10;",
+          "rawSql": "SELECT \n  NOW() as time,\n  p.product_category_name_english as metric,\n  SUM(f.total_item_value) as value\nFROM gold.fact_sales f\nINNER JOIN gold.dim_product p ON f.product_key = p.product_key\nWHERE \n  f.order_purchase_timestamp >= $__timeFrom()::timestamp\n  AND f.order_purchase_timestamp <= $__timeTo()::timestamp\n  AND f.order_status IN ('delivered', 'shipped', 'invoiced')\n  AND p.product_category_name_english IS NOT NULL\nGROUP BY p.product_category_name_english\nORDER BY value DESC\nLIMIT 10;",
           "refId": "A",
           "sql": {
             "columns": [

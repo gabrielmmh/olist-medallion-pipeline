@@ -76,6 +76,7 @@ class PipelineOrchestrator:
         datasets = [
             ("olist_customers_dataset.csv", "customers"),
             ("olist_sellers_dataset.csv", "sellers"),
+            ("product_category_name_translation.csv", "category_translation"),
             ("olist_products_dataset.csv", "products"),
             ("olist_orders_dataset.csv", "orders"),
             ("olist_order_items_dataset.csv", "order_items"),
