@@ -138,7 +138,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "olist_pipeline_current_status{layer=\"$layer\"}",
+          "expr": "max by (layer) (last_over_time(olist_pipeline_current_status{layer=~\"$layer\", job=\"olist_pipeline\"}[1h]))",
           "legendFormat": "{{layer}}",
           "refId": "A"
         }
@@ -154,46 +154,25 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "gradientMode": "none",
-            "hideFrom": {
-              "tooltip": false,
-              "viz": false,
-              "legend": false
-            },
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
+            "mode": "thresholds"
           },
           "mappings": [],
+          "max": 1,
           "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.8
+              },
+              {
+                "color": "green",
+                "value": 0.95
               }
             ]
           },
@@ -209,16 +188,14 @@
       },
       "id": 2,
       "options": {
-        "legend": {
-          "calcs": ["mean", "last"],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
         },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -227,13 +204,13 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(olist_pipeline_executions_total{layer=~\"$layer\",status=\"success\"}[$__range])) / sum(increase(olist_pipeline_executions_total{layer=~\"$layer\"}[$__range]))",
+          "expr": "sum(olist_pipeline_executions_total{layer=~\"$layer\",status=\"success\", job=\"olist_pipeline\"}) / sum(olist_pipeline_executions_total{layer=~\"$layer\", job=\"olist_pipeline\"})",
           "legendFormat": "Success Rate",
           "refId": "A"
         }
       ],
-      "title": "Success Rate (24h)",
-      "type": "timeseries"
+      "title": "Success Rate",
+      "type": "gauge"
     },
     {
       "datasource": {
@@ -567,8 +544,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "olist_pipeline_duration_seconds{layer=~\"$layer\"}",
-          "legendFormat": "{{layer}} - Pipeline Execution",
+          "expr": "olist_pipeline_duration_seconds_sum{layer=~\"$layer\", job=\"olist_pipeline\"} / olist_pipeline_duration_seconds_count{layer=~\"$layer\", job=\"olist_pipeline\"}",
+          "legendFormat": "{{layer}}",
           "refId": "A"
         },
         {
@@ -576,8 +553,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "olist_bronze_ingestion_duration_seconds{dataset=~\"$dataset\"}",
-          "legendFormat": "Bronze - {{dataset}}",
+          "expr": "olist_bronze_ingestion_duration_seconds_sum{dataset=~\"$dataset\", job=\"olist_pipeline\"} / olist_bronze_ingestion_duration_seconds_count{dataset=~\"$dataset\", job=\"olist_pipeline\"}",
+          "legendFormat": "{{dataset}}",
           "refId": "B"
         },
         {
@@ -585,8 +562,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "olist_silver_transformation_duration_seconds",
-          "legendFormat": "Silver - {{transformer}}",
+          "expr": "olist_silver_transformation_duration_seconds_sum{job=\"olist_pipeline\"} / olist_silver_transformation_duration_seconds_count{job=\"olist_pipeline\"}",
+          "legendFormat": "{{transformer}}",
           "refId": "C"
         },
         {
@@ -594,8 +571,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "olist_gold_build_duration_seconds",
-          "legendFormat": "Gold - {{table_name}}",
+          "expr": "olist_gold_build_duration_seconds_sum{job=\"olist_pipeline\"} / olist_gold_build_duration_seconds_count{job=\"olist_pipeline\"}",
+          "legendFormat": "{{table_name}}",
           "refId": "D"
         }
       ],
@@ -695,12 +672,12 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(olist_pipeline_records_processed_total{layer=~\"$layer\"}[5m])",
+          "expr": "olist_pipeline_records_processed_total{layer=~\"$layer\", job=\"olist_pipeline\"}",
           "legendFormat": "{{layer}}",
           "refId": "A"
         }
       ],
-      "title": "Records Processing Rate (rps)",
+      "title": "Records Processed (Total)",
       "type": "timeseries"
     },
     {
@@ -783,12 +760,12 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "increase(olist_pipeline_executions_total{layer=~\"$layer\"}[5m])",
+          "expr": "olist_pipeline_executions_total{layer=~\"$layer\", job=\"olist_pipeline\"}",
           "legendFormat": "{{layer}}",
           "refId": "A"
         }
       ],
-      "title": "Pipeline Executions (5m rate)",
+      "title": "Pipeline Executions (Total)",
       "type": "timeseries"
     },
     {
@@ -1158,16 +1135,24 @@
       },
       "id": 12,
       "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": ["sum"],
-          "displayMode": "table",
+          "calcs": [],
+          "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "desc"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -1176,13 +1161,29 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (dataset) (increase(olist_bronze_records_ingested_total{dataset=~\"$dataset\"}[24h]))",
+          "expr": "sum by (dataset) (olist_bronze_records_ingested_total{dataset=~\"$dataset\"})",
+          "format": "table",
+          "instant": true,
           "legendFormat": "{{dataset}}",
           "refId": "A"
         }
       ],
-      "title": "Bronze - Records Ingested by Dataset (24h)",
-      "type": "timeseries"
+      "title": "Bronze - Records Ingested by Dataset",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Records",
+              "dataset": "Dataset"
+            }
+          }
+        }
+      ],
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -1246,16 +1247,24 @@
       },
       "id": 13,
       "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": ["sum"],
-          "displayMode": "table",
+          "calcs": [],
+          "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "desc"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -1264,13 +1273,29 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (transformer) (increase(olist_silver_records_transformed_total[24h]))",
+          "expr": "sum by (transformer) (olist_silver_records_transformed_total)",
+          "format": "table",
+          "instant": true,
           "legendFormat": "{{transformer}}",
           "refId": "A"
         }
       ],
-      "title": "Silver - Records Transformed (24h)",
-      "type": "timeseries"
+      "title": "Silver - Records Transformed",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Records",
+              "transformer": "Transformer"
+            }
+          }
+        }
+      ],
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -1334,16 +1359,24 @@
       },
       "id": 14,
       "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": ["sum"],
-          "displayMode": "table",
+          "calcs": [],
+          "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "desc"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -1352,13 +1385,29 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (table_name) (increase(olist_gold_records_loaded_total[24h]))",
+          "expr": "sum by (table_name) (olist_gold_records_loaded_total)",
+          "format": "table",
+          "instant": true,
           "legendFormat": "{{table_name}}",
           "refId": "A"
         }
       ],
-      "title": "Gold - Records Loaded (24h)",
-      "type": "timeseries"
+      "title": "Gold - Records Loaded",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Records",
+              "table_name": "Table"
+            }
+          }
+        }
+      ],
+      "type": "barchart"
     },
     {
       "collapsed": false,
@@ -1516,7 +1565,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "up{job=\"pipeline\"}",
+          "expr": "up{job=\"olist-pipeline\"}",
           "legendFormat": "Pipeline",
           "refId": "A"
         },
@@ -1525,9 +1574,18 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "up{job=\"postgres\"}",
-          "legendFormat": "PostgreSQL",
+          "expr": "up{job=\"pushgateway\"}",
+          "legendFormat": "Pushgateway",
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "up{job=\"prometheus\"}",
+          "legendFormat": "Prometheus",
+          "refId": "C"
         }
       ],
       "title": "Service Health (Up)",
@@ -1585,7 +1643,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "scrape_duration_seconds{job=\"pipeline\"}",
+          "expr": "scrape_duration_seconds{job=\"olist-pipeline\"}",
           "legendFormat": "Pipeline",
           "refId": "A"
         },
@@ -1594,9 +1652,18 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "scrape_duration_seconds{job=\"postgres\"}",
-          "legendFormat": "PostgreSQL",
+          "expr": "scrape_duration_seconds{job=\"pushgateway\"}",
+          "legendFormat": "Pushgateway",
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "scrape_duration_seconds{job=\"prometheus\"}",
+          "legendFormat": "Prometheus",
+          "refId": "C"
         }
       ],
       "title": "Scrape Duration",
