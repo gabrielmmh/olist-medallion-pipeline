@@ -12,9 +12,6 @@
 -- 4. Left-to-right column ordering by selectivity
 --
 -- Expected Performance Improvement: 80-90% reduction in query execution time
---
--- Author: Colaborador A
--- Date: 2025-11-20
 -- ============================================================================
 
 -- ============================================================================
