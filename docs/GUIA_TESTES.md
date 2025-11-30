@@ -38,7 +38,7 @@ cp .env.example .env
 
 ---
 
-## 1. Teste de Infraestrutura
+## 1. Infraestrutura
 
 ### 1.1 Subir Serviços
 
@@ -46,106 +46,96 @@ cp .env.example .env
 # Parar e limpar tudo (CUIDADO: -v remove os dados!)
 docker compose down -v
 
-# Subir infraestrutura (via Makefile - recomendado)
+# Subir infraestrutura
 make up
-
-# Ou manualmente:
-docker compose up -d postgres prefect-server prefect-agent prometheus grafana rabbitmq
 
 # Criar tabelas do banco (Bronze, Silver, Gold)
 make create-tables
 
 # Verificar status
 make ps
-# ou: docker compose ps
 ```
 
 **Resultado esperado:**
 ```
-NAME            STATUS    PORTS
-postgres        Up        0.0.0.0:5432->5432/tcp
-grafana         Up        0.0.0.0:3000->3000/tcp
-prometheus      Up        0.0.0.0:9090->9090/tcp
-prefect-server  Up        0.0.0.0:4200->4200/tcp
-prefect-agent   Up        -
-rabbitmq        Up        0.0.0.0:5672->5672/tcp, 0.0.0.0:15672->15672/tcp
+NAME             STATUS    PORTS
+olist-postgres   Up        0.0.0.0:5432->5432/tcp
+olist-grafana    Up        0.0.0.0:3000->3000/tcp
+olist-prometheus Up        0.0.0.0:9090->9090/tcp
+olist-prefect-server Up    0.0.0.0:4200->4200/tcp
+olist-prefect-agent  Up    -
 ```
 
-### 1.2 Testar PostgreSQL
+### 1.2 Verificar Conexões
+
+| Serviço | URL | Credenciais |
+|---------|-----|-------------|
+| PostgreSQL | `localhost:5432` | olist / olist123 |
+| Prefect UI | http://localhost:4200 | - |
+| Grafana | http://localhost:3000 | admin / admin123 |
+| Prometheus | http://localhost:9090 | - |
 
 ```bash
+# Testar PostgreSQL
 docker compose exec postgres psql -U olist -d olist_db -c "\dn"
+# Resultado: Schemas bronze, silver, gold existem
 ```
-
-**Resultado esperado:** Schemas `bronze`, `silver`, `gold` existem.
-
-### 1.3 Testar Prefect UI
-
-1. Acesse http://localhost:4200
-2. Verifique que o Prefect Server está rodando
-
-### 1.4 Testar Grafana
-
-1. Acesse http://localhost:3000
-2. Login: `admin` / `admin123`
-3. Verifique: **Connections → Data sources** (Prometheus e PostgreSQL conectados)
-
-### 1.5 Testar RabbitMQ
-
-1. Acesse http://localhost:15672
-2. Login: `olist` / `olist123`
-3. Verifique: **Overview → Nodes** (1 node ativo)
 
 ---
 
-## 2. Teste do Pipeline (Prefect)
+## 2. Pipeline
 
-### 2.1 Executar Pipeline
+### 2.1 Executar Pipeline Completo
 
 ```bash
-# Opção 1: Via Makefile (recomendado)
 make pipeline
-
-# Opção 2: Via Docker Compose
-docker compose run --rm pipeline python -m src.orchestration.flows --flow full
 ```
 
-**Tempo esperado:** 2-5 minutos (Gold layer pode levar ~10-15 min na primeira execução)
+**Tempo esperado:** ~5 minutos (Bronze ~22s, Silver ~232s, Gold ~31s)
 
 **Acompanhar execução:** Acesse http://localhost:4200 para ver o Prefect UI
 
 **Resultado esperado:**
 ```
-🚀 Running full flow...
-
-================================================================================
 🚀 STARTING OLIST E-COMMERCE DATA PIPELINE
 ================================================================================
 📥 STEP 1: Bronze Layer Ingestion
-🔵 Starting Bronze Layer Ingestion Flow
-✅ Bronze ingestion completed in 14.23s
+✅ Bronze ingestion completed in ~22s
 
 🔄 STEP 2: Silver Layer Transformation
-🥈 Starting Silver Layer Transformation Flow
-✅ Silver transformation completed in 41.56s
+✅ Silver transformation completed in ~232s
 
 ⭐ STEP 3: Gold Layer Modeling
-🌟 Starting Gold Layer Modeling Flow
-✅ Gold modeling completed in 623.45s
+✅ Gold modeling completed in ~31s
 
 ================================================================================
 ✅ PIPELINE COMPLETED SUCCESSFULLY!
 ================================================================================
 ```
 
-### 2.2 Validar Dados no Banco
+### 2.2 Validar Dados
 
 ```bash
-docker compose exec postgres psql -U olist -d olist_db
+make validate-data
+```
+
+**Resultado esperado:**
+```
+ layer  | total_records
+--------+---------------
+ Bronze |        549874
+ Silver |        549863
+ Gold   |        253385
+```
+
+### 2.3 Contagem Detalhada por Tabela
+
+```bash
+make db-shell
 ```
 
 ```sql
--- Contagem Bronze
+-- Bronze Layer (549.874 registros)
 SELECT 'raw_customers' as tabela, COUNT(*) FROM bronze.raw_customers
 UNION ALL SELECT 'raw_sellers', COUNT(*) FROM bronze.raw_sellers
 UNION ALL SELECT 'raw_products', COUNT(*) FROM bronze.raw_products
@@ -153,8 +143,20 @@ UNION ALL SELECT 'raw_orders', COUNT(*) FROM bronze.raw_orders
 UNION ALL SELECT 'raw_order_items', COUNT(*) FROM bronze.raw_order_items
 UNION ALL SELECT 'raw_order_payments', COUNT(*) FROM bronze.raw_order_payments
 UNION ALL SELECT 'raw_order_reviews', COUNT(*) FROM bronze.raw_order_reviews;
+```
 
--- Contagem Silver
+| Tabela | Registros |
+|--------|-----------|
+| raw_customers | 99.441 |
+| raw_sellers | 3.095 |
+| raw_products | 32.951 |
+| raw_orders | 99.441 |
+| raw_order_items | 112.650 |
+| raw_order_payments | 103.886 |
+| raw_order_reviews | 98.410 |
+
+```sql
+-- Silver Layer (549.863 registros)
 SELECT 'customers' as tabela, COUNT(*) FROM silver.customers
 UNION ALL SELECT 'sellers', COUNT(*) FROM silver.sellers
 UNION ALL SELECT 'products', COUNT(*) FROM silver.products
@@ -162,8 +164,20 @@ UNION ALL SELECT 'orders', COUNT(*) FROM silver.orders
 UNION ALL SELECT 'order_items', COUNT(*) FROM silver.order_items
 UNION ALL SELECT 'order_payments', COUNT(*) FROM silver.order_payments
 UNION ALL SELECT 'order_reviews', COUNT(*) FROM silver.order_reviews;
+```
 
--- Contagem Gold
+| Tabela | Registros |
+|--------|-----------|
+| customers | 99.441 |
+| sellers | 3.095 |
+| products | 32.951 |
+| orders | 99.441 |
+| order_items | 112.650 |
+| order_payments | 103.875 |
+| order_reviews | 98.410 |
+
+```sql
+-- Gold Layer (253.385 registros)
 SELECT 'fact_sales' as tabela, COUNT(*) FROM gold.fact_sales
 UNION ALL SELECT 'dim_customer', COUNT(*) FROM gold.dim_customer
 UNION ALL SELECT 'dim_product', COUNT(*) FROM gold.dim_product
@@ -173,93 +187,35 @@ UNION ALL SELECT 'dim_location', COUNT(*) FROM gold.dim_location
 UNION ALL SELECT 'dim_payment_type', COUNT(*) FROM gold.dim_payment_type;
 ```
 
-**Resultado esperado:**
-```
-Bronze:  549.874 registros total (7 tabelas)
-Silver:  549.863 registros total (7 tabelas)
-Gold:    253.385 registros total (7 tabelas)
-  - fact_sales: 111.735 registros
-  - dim_customer: 99.441 registros
-  - dim_product: 32.951 registros
-  - dim_seller: 3.095 registros
-  - dim_date: 1.827 registros
-  - dim_location: 4.310 registros
-  - dim_payment_type: 26 registros
-```
+| Tabela | Registros |
+|--------|-----------|
+| fact_sales | 111.735 |
+| dim_customer | 99.441 |
+| dim_product | 32.951 |
+| dim_seller | 3.095 |
+| dim_date | 1.827 |
+| dim_location | 4.310 |
+| dim_payment_type | 26 |
 
-### 2.3 Validar Idempotência
+### 2.4 Validar Idempotência
 
 ```bash
-# Executar pipeline 2x seguidas (resetar antes de cada execução)
-make db-reset
-make create-tables
-make pipeline
+# Executar pipeline 2x seguidas
+docker compose down -v
+make up && make create-tables && make pipeline
 
-make db-reset
-make create-tables
-make pipeline
+docker compose down -v
+make up && make create-tables && make pipeline
 
 # Verificar que contagens permanecem iguais
-make db-shell
-# No shell SQL:
-SELECT COUNT(*) FROM gold.fact_sales;
+make validate-data
 ```
 
 ---
 
-## 3. Teste do Pipeline Assíncrono
+## 3. Qualidade de Dados
 
-### 3.1 Configurar Modo Assíncrono
-
-```bash
-# Editar .env (alterar sync para async)
-sed -i 's/PIPELINE_MODE=sync/PIPELINE_MODE=async/' .env
-```
-
-### 3.2 Inicializar Topologia RabbitMQ
-
-```bash
-# Criar filas e exchanges no RabbitMQ
-docker compose run --rm pipeline python scripts/init_rabbitmq.py
-```
-
-### 3.3 Subir Workers
-
-```bash
-docker compose up -d bronze-worker silver-worker gold-worker
-docker compose ps | grep worker
-```
-
-**Resultado esperado:**
-```
-bronze-worker-1  Up
-bronze-worker-2  Up
-bronze-worker-3  Up
-silver-worker-1  Up
-silver-worker-2  Up
-gold-worker-1    Up
-gold-worker-2    Up
-```
-
-### 3.4 Executar Pipeline
-
-```bash
-make pipeline
-# ou
-docker compose run --rm pipeline python -m src.orchestration.flows --flow full
-```
-
-### 3.5 Monitorar RabbitMQ
-
-1. Acesse http://localhost:15672/#/queues
-2. Observe mensagens fluindo pelas filas
-3. Todas as filas devem voltar a 0 (vazias)
-
----
-
-## 4. Teste de Qualidade de Dados
-
-### 4.1 Validar Integridade Referencial
+### 3.1 Integridade Referencial
 
 ```sql
 -- Verificar FKs órfãs (deve retornar 0)
@@ -276,7 +232,7 @@ SELECT COUNT(*) FROM gold.fact_sales f
 WHERE NOT EXISTS (SELECT 1 FROM gold.dim_date d WHERE d.date_key = f.order_date_key);
 ```
 
-### 4.2 Validar Deduplicação
+### 3.2 Deduplicação
 
 ```sql
 -- Verificar duplicatas em dimensões (deve retornar 0 linhas)
@@ -290,7 +246,7 @@ SELECT seller_id, COUNT(*) FROM gold.dim_seller
 GROUP BY seller_id HAVING COUNT(*) > 1;
 ```
 
-### 4.3 Validar Valores Nulos
+### 3.3 Valores Nulos
 
 ```sql
 -- NULLs em campos obrigatórios (deve retornar todos 0)
@@ -306,15 +262,15 @@ FROM gold.fact_sales;
 
 ---
 
-## 5. Teste de Performance
+## 4. Performance
 
-### 5.1 Criar Índices
+### 4.1 Criar Índices
 
 ```bash
-docker compose exec -T postgres psql -U olist -d olist_db < sql/optimization_indexes.sql
+make create-indexes
 ```
 
-### 5.2 Benchmark de Queries
+### 4.2 Benchmark de Queries
 
 ```bash
 make db-shell
@@ -347,15 +303,15 @@ LIMIT 10;
 
 ---
 
-## 6. Teste de Dashboards Grafana
+## 5. Dashboards Grafana
 
-### 6.1 Verificar Dashboards
+### 5.1 Verificar Dashboards
 
 1. Acesse http://localhost:3000
 2. Navegue para **Dashboards → Browse → Olist E-Commerce**
 3. Verifique que existem 4 dashboards
 
-### 6.2 Testar Cada Dashboard
+### 5.2 Testar Cada Dashboard
 
 | Dashboard | Validar |
 |-----------|---------|
@@ -364,10 +320,20 @@ LIMIT 10;
 | Data Quality & Observability | Taxa de rejeição < 1% |
 | Revenue & Growth Analytics | Top categorias e vendedores carregando |
 
-### 6.3 Testar Filtros
+### 5.3 Testar Filtros
 
 - Selecione diferentes valores nos dropdowns (Layer, Region, Category)
 - Verifique que os painéis atualizam corretamente
+
+---
+
+## 6. Testes Automatizados
+
+```bash
+make test
+```
+
+**Resultado esperado:** Todos os testes passam.
 
 ---
 
@@ -377,11 +343,10 @@ LIMIT 10;
 - [ ] PostgreSQL rodando, schemas criados
 - [ ] Grafana acessível, data sources conectados
 - [ ] Prometheus acessível, targets visíveis
-- [ ] RabbitMQ acessível, topology criada
+- [ ] Prefect UI acessível
 
 ### Pipeline
-- [ ] Pipeline síncrono executa sem erros
-- [ ] Pipeline assíncrono executa sem erros
+- [ ] Pipeline executa sem erros
 - [ ] Idempotência validada
 
 ### Dados
@@ -393,7 +358,7 @@ LIMIT 10;
 
 ### Performance
 - [ ] Índices criados
-- [ ] Queries < 50ms
+- [ ] Queries < 100ms
 - [ ] Dashboards carregam < 2s
 
 ### Qualidade
@@ -413,25 +378,11 @@ docker compose build --no-cache <service_name>
 docker compose up -d <service_name>
 ```
 
-### Prometheus não scrape pipeline
-
-```bash
-docker compose exec pipeline curl http://localhost:8000/metrics
-docker compose restart prometheus
-```
-
-### RabbitMQ - Mensagens não consumidas
-
-```bash
-docker compose logs bronze-worker-1
-docker compose restart bronze-worker silver-worker gold-worker
-```
-
 ### Grafana - Dashboard vazio
 
 1. Verifique data sources em **Connections → Data sources**
 2. Teste conexão com botão "Test"
-3. Mude time range para "Last 30 days"
+3. Mude time range para "Last 7 years" (dados são de 2016-2018)
 
 ### Índices não melhoram performance
 
@@ -445,4 +396,16 @@ ANALYZE gold.dim_date;
 ANALYZE gold.dim_location;
 ANALYZE gold.dim_payment_type;
 EOF
+```
+
+### Pipeline falha na Silver layer
+
+Verifique se todas as tabelas Bronze foram populadas:
+```bash
+make validate-data
+```
+
+Se Bronze mostrar 0 registros, execute novamente:
+```bash
+make create-tables && make pipeline
 ```
