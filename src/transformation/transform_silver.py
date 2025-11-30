@@ -5,9 +5,6 @@ Transforms Bronze layer raw data into clean, normalized Silver layer data.
 
 Usage:
     python -m src.transformation.transform_silver
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import sys
