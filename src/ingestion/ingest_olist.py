@@ -6,9 +6,6 @@ Performs validation and logging of the ingestion process.
 
 Usage:
     python -m src.ingestion.ingest_olist
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import sys
