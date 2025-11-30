@@ -2,9 +2,6 @@
 Fact Table Builder - Gold Layer
 
 Builds fact_sales table by joining Silver layer data with Gold dimensions.
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import sys

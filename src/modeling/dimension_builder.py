@@ -2,9 +2,6 @@
 Dimension Builder - Gold Layer
 
 Builds and populates dimension tables from Silver layer data.
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import sys

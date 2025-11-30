@@ -6,9 +6,6 @@ Populates all dimensions first, then fact table.
 
 Usage:
     python -m src.modeling.build_gold
-
-Author: Colaborador A
-Date: 2025-11-14
 """
 
 import sys
