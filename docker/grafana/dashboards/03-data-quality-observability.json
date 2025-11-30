@@ -164,7 +164,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(increase(olist_bronze_records_rejected_total{dataset=~\"$dataset\"}[24h])) + sum(increase(olist_silver_records_rejected_total[24h])) + sum(increase(olist_gold_records_rejected_total[24h]))) / (sum(increase(olist_bronze_records_ingested_total{dataset=~\"$dataset\"}[24h])) + sum(increase(olist_silver_records_transformed_total[24h])) + sum(increase(olist_gold_records_loaded_total[24h]))) * 100",
+          "expr": "(sum(olist_bronze_records_rejected_total{job=\"olist_pipeline\"}) + sum(olist_silver_records_rejected_total{job=\"olist_pipeline\"}) + sum(olist_gold_records_rejected_total{job=\"olist_pipeline\"})) / (sum(olist_bronze_records_ingested_total{job=\"olist_pipeline\"}) + sum(olist_silver_records_transformed_total{job=\"olist_pipeline\"}) + sum(olist_gold_records_loaded_total{job=\"olist_pipeline\"})) * 100",
           "legendFormat": "Rejection Rate",
           "refId": "A"
         }
@@ -399,16 +399,24 @@
       },
       "id": 5,
       "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": ["sum", "mean"],
-          "displayMode": "table",
+          "calcs": [],
+          "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
         },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "desc"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -417,7 +425,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(olist_bronze_records_ingested_total{dataset=~\"$dataset\"}[5m])",
+          "expr": "sum by (dataset) (olist_bronze_records_ingested_total{dataset=~\"$dataset\", job=\"olist_pipeline\"})",
+          "format": "table",
+          "instant": true,
           "legendFormat": "{{dataset}} - ingested",
           "refId": "A"
         },
@@ -426,13 +436,38 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(olist_bronze_records_rejected_total{dataset=~\"$dataset\"}[5m])",
+          "expr": "sum by (dataset) (olist_bronze_records_rejected_total{dataset=~\"$dataset\", job=\"olist_pipeline\"})",
+          "format": "table",
+          "instant": true,
           "legendFormat": "{{dataset}} - rejected",
           "refId": "B"
         }
       ],
       "title": "Bronze - Ingested vs Rejected Records",
-      "type": "timeseries"
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "dataset",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time 1": true,
+              "Time 2": true
+            },
+            "renameByName": {
+              "Value #A": "Ingested",
+              "Value #B": "Rejected",
+              "dataset": "Dataset"
+            }
+          }
+        }
+      ],
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -578,12 +613,28 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (reason) (increase(olist_bronze_records_rejected_total{dataset=~\"$dataset\"}[24h]))",
+          "expr": "sum by (reason) (olist_bronze_records_rejected_total{dataset=~\"$dataset\", job=\"olist_pipeline\"})",
+          "format": "table",
+          "instant": true,
           "legendFormat": "{{reason}}",
           "refId": "A"
         }
       ],
       "title": "Records Rejected by Reason",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Count",
+              "reason": "Reason"
+            }
+          }
+        }
+      ],
       "type": "barchart"
     },
     {
@@ -660,7 +711,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(olist_silver_transformations_total{status=\"success\"}[24h])) / sum(increase(olist_silver_transformations_total[24h])) * 100",
+          "expr": "sum(olist_silver_transformations_total{status=\"success\", job=\"olist_pipeline\"}) / sum(olist_silver_transformations_total{job=\"olist_pipeline\"}) * 100",
           "legendFormat": "Success Rate",
           "refId": "A"
         }
@@ -748,12 +799,28 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (transformer) (increase(olist_silver_records_rejected_total[24h]))",
+          "expr": "sum by (transformer) (olist_silver_records_rejected_total{job=\"olist_pipeline\"})",
+          "format": "table",
+          "instant": true,
           "legendFormat": "{{transformer}}",
           "refId": "A"
         }
       ],
       "title": "Records Rejected by Transformer",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Count",
+              "transformer": "Transformer"
+            }
+          }
+        }
+      ],
       "type": "barchart"
     },
     {
@@ -1155,16 +1222,24 @@
       },
       "id": 12,
       "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": ["sum", "mean"],
-          "displayMode": "table",
+          "calcs": [],
+          "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
         },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "desc"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "pluginVersion": "10.2.3",
       "targets": [
@@ -1173,7 +1248,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(olist_gold_records_loaded_total{table_name=\"fact_sales\"}[5m])",
+          "expr": "sum by (table_name) (olist_gold_records_loaded_total{job=\"olist_pipeline\"})",
+          "format": "table",
+          "instant": true,
           "legendFormat": "Loaded",
           "refId": "A"
         },
@@ -1182,13 +1259,38 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(olist_gold_records_rejected_total{table_name=\"fact_sales\"}[5m])",
+          "expr": "sum by (table_name) (olist_gold_records_rejected_total{job=\"olist_pipeline\"})",
+          "format": "table",
+          "instant": true,
           "legendFormat": "Rejected",
           "refId": "B"
         }
       ],
-      "title": "Fact Table Load Quality (rate)",
-      "type": "timeseries"
+      "title": "Gold - Records Loaded vs Rejected",
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "table_name",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time 1": true,
+              "Time 2": true
+            },
+            "renameByName": {
+              "Value #A": "Loaded",
+              "Value #B": "Rejected",
+              "table_name": "Table"
+            }
+          }
+        }
+      ],
+      "type": "barchart"
     },
     {
       "collapsed": false,
