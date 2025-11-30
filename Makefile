@@ -86,24 +86,24 @@ create-tables: ## Create all database tables (Bronze, Silver, Gold)
 	@echo "$(GREEN)✓ All tables created$(NC)"
 
 # ==========================================
-# Pipeline
+# Pipeline (Prefect Flows)
 # ==========================================
 
-pipeline: ## Run complete pipeline (Bronze → Silver → Gold)
-	@echo "$(BLUE)Running complete pipeline...$(NC)"
-	@docker compose run --rm pipeline python -m src.orchestration.pipeline --layer all
+pipeline: ## Run complete pipeline (Bronze → Silver → Gold) with Prefect
+	@echo "$(BLUE)Running complete pipeline with Prefect...$(NC)"
+	@docker compose run --rm pipeline python -m src.orchestration.flows --flow full
 
-bronze: ## Run Bronze layer only
+bronze: ## Run Bronze layer only (Prefect)
 	@echo "$(BLUE)Running Bronze layer...$(NC)"
-	@docker compose run --rm pipeline python -m src.orchestration.pipeline --layer bronze
+	@docker compose run --rm pipeline python -m src.orchestration.flows --flow bronze
 
-silver: ## Run Silver layer only
+silver: ## Run Silver layer only (Prefect)
 	@echo "$(BLUE)Running Silver layer...$(NC)"
-	@docker compose run --rm pipeline python -m src.orchestration.pipeline --layer silver
+	@docker compose run --rm pipeline python -m src.orchestration.flows --flow silver
 
-gold: ## Run Gold layer only
+gold: ## Run Gold layer only (Prefect)
 	@echo "$(BLUE)Running Gold layer...$(NC)"
-	@docker compose run --rm pipeline python -m src.orchestration.pipeline --layer gold
+	@docker compose run --rm pipeline python -m src.orchestration.flows --flow gold
 
 shell: ## Open shell in pipeline container
 	@docker compose run --rm pipeline bash
