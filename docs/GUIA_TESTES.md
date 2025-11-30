@@ -188,11 +188,18 @@ docker compose exec postgres psql -U olist -d olist_db \
 ### 3.1 Configurar Modo Assíncrono
 
 ```bash
-# Editar .env
-echo "PIPELINE_MODE=async" >> .env
+# Editar .env (alterar sync para async)
+sed -i 's/PIPELINE_MODE=sync/PIPELINE_MODE=async/' .env
 ```
 
-### 3.2 Subir Workers
+### 3.2 Inicializar Topologia RabbitMQ
+
+```bash
+# Criar filas e exchanges no RabbitMQ
+docker compose run --rm pipeline python scripts/init_rabbitmq.py
+```
+
+### 3.3 Subir Workers
 
 ```bash
 docker compose up -d bronze-worker silver-worker gold-worker
@@ -210,7 +217,7 @@ gold-worker-1    Up
 gold-worker-2    Up
 ```
 
-### 3.3 Executar Pipeline
+### 3.4 Executar Pipeline
 
 ```bash
 make pipeline
@@ -218,7 +225,7 @@ make pipeline
 docker compose run --rm pipeline python -m src.orchestration.pipeline --layer all
 ```
 
-### 3.4 Monitorar RabbitMQ
+### 3.5 Monitorar RabbitMQ
 
 1. Acesse http://localhost:15672/#/queues
 2. Observe mensagens fluindo pelas filas
