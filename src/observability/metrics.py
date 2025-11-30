@@ -22,7 +22,7 @@ import threading
 import logging
 from typing import Optional
 
-from prometheus_client import Counter, Histogram, Gauge, start_http_server
+from prometheus_client import Counter, Histogram, Gauge, start_http_server, push_to_gateway, REGISTRY
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -586,3 +586,36 @@ class MetricsServer:
             self.pipeline_current_status.labels(layer=layer).set(status)
         except Exception as e:
             logger.debug(f"Failed to set pipeline status: {e}")
+
+    @classmethod
+    def push_metrics(cls, job_name: str = 'olist_pipeline') -> bool:
+        """
+        Push all metrics to Prometheus Pushgateway.
+
+        This method should be called at the end of batch jobs (like the data pipeline)
+        to persist metrics before the container terminates. The Pushgateway acts as
+        an intermediary that stores metrics and allows Prometheus to scrape them.
+
+        Args:
+            job_name: Job identifier for grouping metrics in Pushgateway (default: 'olist_pipeline')
+
+        Returns:
+            bool: True if metrics were pushed successfully, False otherwise
+
+        Example:
+            >>> MetricsServer.push_metrics('olist_pipeline')
+            True
+        """
+        if not cls._enabled:
+            logger.debug("Metrics disabled, skipping push to Pushgateway")
+            return False
+
+        pushgateway_url = os.getenv('PUSHGATEWAY_URL', 'pushgateway:9091')
+
+        try:
+            push_to_gateway(pushgateway_url, job=job_name, registry=REGISTRY)
+            logger.info(f"✓ Metrics pushed to Pushgateway at {pushgateway_url}")
+            return True
+        except Exception as e:
+            logger.warning(f"Failed to push metrics to Pushgateway: {e}")
+            return False

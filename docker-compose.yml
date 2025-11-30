@@ -110,6 +110,16 @@ services:
       - olist-network
     restart: unless-stopped
 
+  # Prometheus Pushgateway (for batch job metrics)
+  pushgateway:
+    image: prom/pushgateway:v1.6.2
+    container_name: olist-pushgateway
+    ports:
+      - "9091:9091"
+    networks:
+      - olist-network
+    restart: unless-stopped
+
   # Prometheus
   prometheus:
     image: prom/prometheus:v2.48.1
@@ -122,6 +132,8 @@ services:
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus-data:/prometheus
+    depends_on:
+      - pushgateway
     networks:
       - olist-network
     restart: unless-stopped
@@ -162,6 +174,7 @@ services:
       PREFECT_API_URL: http://prefect-server:4200/api
       ENABLE_METRICS: ${ENABLE_METRICS:-true}
       METRICS_PORT: ${METRICS_PORT:-8000}
+      PUSHGATEWAY_URL: pushgateway:9091
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_USER:-olist}

@@ -28,7 +28,17 @@ scrape_configs:
         labels:
           service: 'prometheus'
 
-  # Pipeline application metrics
+  # Pushgateway for batch job metrics (pipeline, workers)
+  - job_name: 'pushgateway'
+    honor_labels: true
+    static_configs:
+      - targets: ['pushgateway:9091']
+        labels:
+          service: 'pushgateway'
+          component: 'metrics-aggregator'
+    scrape_interval: 15s
+
+  # Pipeline application metrics (direct scrape - optional, for when pipeline runs as service)
   - job_name: 'olist-pipeline'
     static_configs:
       - targets: ['pipeline:8000']

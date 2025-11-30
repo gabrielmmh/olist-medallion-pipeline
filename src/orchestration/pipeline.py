@@ -125,6 +125,8 @@ class PipelineOrchestrator:
                     duration_seconds=execution_time,
                     records_processed=total_records
                 )
+                # Push metrics to Pushgateway for persistence
+                MetricsServer.push_metrics('olist_pipeline_bronze')
             except Exception as e:
                 print(f"Warning: Failed to record metrics: {e}")
 
@@ -190,6 +192,8 @@ class PipelineOrchestrator:
                     duration_seconds=execution_time,
                     records_processed=total_records
                 )
+                # Push metrics to Pushgateway for persistence
+                MetricsServer.push_metrics('olist_pipeline_silver')
             except Exception as e:
                 print(f"Warning: Failed to record metrics: {e}")
 
@@ -278,6 +282,8 @@ class PipelineOrchestrator:
                     duration_seconds=execution_time,
                     records_processed=total_records
                 )
+                # Push metrics to Pushgateway for persistence
+                MetricsServer.push_metrics('olist_pipeline_gold')
             except Exception as e:
                 print(f"Warning: Failed to record metrics: {e}")
 
@@ -362,6 +368,8 @@ class PipelineOrchestrator:
                     duration_seconds=total_time,
                     records_processed=total_records
                 )
+                # Push final metrics to Pushgateway for persistence
+                MetricsServer.push_metrics('olist_pipeline')
             except Exception as e:
                 print(f"Warning: Failed to record metrics: {e}")
 
