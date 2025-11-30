@@ -12,9 +12,6 @@
 --
 -- Each query is designed to demonstrate SQL proficiency and will be used
 -- for performance optimization testing with EXPLAIN ANALYZE.
---
--- Author: Colaborador A
--- Date: 2025-11-20
 -- ============================================================================
 
 -- ============================================================================
