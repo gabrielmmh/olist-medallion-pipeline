@@ -4,6 +4,8 @@ Pipeline de engenharia de dados implementando a **Arquitetura Medallion** (Bronz
 
 **Dataset:** [Brazilian E-Commerce by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) — 100k+ pedidos (~121 MB)
 
+📺 **[Vídeo de Demonstração](https://www.youtube.com/watch?v=1vN0BAf2dYQ)**
+
 ---
 
 ## Arquitetura
