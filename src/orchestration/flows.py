@@ -47,6 +47,7 @@ from src.modeling.dimension_builder import (
 )
 from src.modeling.fact_builder import FactSalesBuilder
 from src.observability.metrics import MetricsServer
+from src.common.rabbitmq import RabbitMQPublisher, wait_for_completion
 
 
 # ============================================================================
@@ -861,6 +862,383 @@ def olist_pipeline_flow():
 
 
 # ============================================================================
+# HYBRID TASKS (Prefect + RabbitMQ)
+# ============================================================================
+
+
+@task(
+    name="dispatch-bronze-rabbitmq",
+    description="Dispatch Bronze ingestion tasks to RabbitMQ workers",
+    retries=2,
+    retry_delay_seconds=30,
+    tags=["bronze", "rabbitmq", "hybrid"],
+)
+def dispatch_bronze_to_rabbitmq() -> Dict:
+    """
+    Dispatch Bronze layer ingestion to RabbitMQ workers.
+
+    Publishes 7 messages (one per dataset) to bronze.ingestion.tasks queue
+    and waits for completion events from workers.
+
+    Returns:
+        Dict with dispatch results and completion status
+    """
+    logger = get_run_logger()
+    logger.info("📤 Dispatching Bronze ingestion tasks to RabbitMQ")
+
+    start_time = datetime.now()
+
+    # Dataset configurations - names must match RabbitMQ routing keys
+    datasets = [
+        {"dataset": "customers", "csv_file": "olist_customers_dataset.csv"},
+        {"dataset": "sellers", "csv_file": "olist_sellers_dataset.csv"},
+        {"dataset": "products", "csv_file": "olist_products_dataset.csv"},
+        {"dataset": "orders", "csv_file": "olist_orders_dataset.csv"},
+        {"dataset": "order_items", "csv_file": "olist_order_items_dataset.csv"},
+        {"dataset": "order_payments", "csv_file": "olist_order_payments_dataset.csv"},
+        {"dataset": "order_reviews", "csv_file": "olist_order_reviews_dataset.csv"},
+    ]
+
+    try:
+        publisher = RabbitMQPublisher()
+
+        # Publish ingestion tasks
+        for ds in datasets:
+            message = {
+                "action": "ingest",
+                "dataset": ds["dataset"],
+                "csv_file": ds["csv_file"],
+                "timestamp": datetime.now().isoformat(),
+            }
+            publisher.publish(
+                exchange="bronze.exchange",
+                routing_key=ds["dataset"],
+                message=message
+            )
+            logger.info(f"📨 Dispatched: {ds['dataset']}")
+
+        publisher.close()
+
+        # Wait for completion events from workers
+        logger.info("⏳ Waiting for Bronze workers to complete...")
+        result = wait_for_completion(
+            queue="bronze.completed.events",
+            expected=len(datasets),
+            timeout=300  # 5 minutes
+        )
+
+        execution_time = (datetime.now() - start_time).total_seconds()
+
+        if result["success"]:
+            logger.info(f"✅ Bronze dispatch completed: {result['received']}/{result['expected']} in {execution_time:.2f}s")
+        else:
+            logger.error(f"❌ Bronze dispatch timeout: {result['received']}/{result['expected']}")
+            raise Exception(f"Bronze layer timeout: only {result['received']}/{result['expected']} completed")
+
+        return {
+            "success": result["success"],
+            "execution_time": execution_time,
+            "datasets_dispatched": len(datasets),
+            "datasets_completed": result["received"],
+            "messages": result["messages"],
+        }
+
+    except Exception as e:
+        logger.error(f"❌ Bronze dispatch failed: {e}")
+        raise
+
+
+@task(
+    name="dispatch-silver-rabbitmq",
+    description="Dispatch Silver transformation tasks to RabbitMQ workers",
+    retries=2,
+    retry_delay_seconds=30,
+    tags=["silver", "rabbitmq", "hybrid"],
+)
+def dispatch_silver_to_rabbitmq() -> Dict:
+    """
+    Dispatch Silver layer transformation to RabbitMQ workers.
+
+    Publishes 7 messages (one per transformer) to silver.transformation.tasks queue
+    and waits for completion events from workers.
+
+    Returns:
+        Dict with dispatch results and completion status
+    """
+    logger = get_run_logger()
+    logger.info("📤 Dispatching Silver transformation tasks to RabbitMQ")
+
+    start_time = datetime.now()
+
+    # Transformer configurations
+    transformers = [
+        {"dataset": "customers", "transformer": "CustomersTransformer"},
+        {"dataset": "sellers", "transformer": "SellersTransformer"},
+        {"dataset": "products", "transformer": "ProductsTransformer"},
+        {"dataset": "orders", "transformer": "OrdersTransformer"},
+        {"dataset": "order_items", "transformer": "OrderItemsTransformer"},
+        {"dataset": "payments", "transformer": "PaymentsTransformer"},
+        {"dataset": "reviews", "transformer": "ReviewsTransformer"},
+    ]
+
+    try:
+        publisher = RabbitMQPublisher()
+
+        # Publish transformation tasks
+        for tr in transformers:
+            message = {
+                "action": "transform",
+                "dataset": tr["dataset"],
+                "transformer": tr["transformer"],
+                "timestamp": datetime.now().isoformat(),
+            }
+            publisher.publish(
+                exchange="silver.exchange",
+                routing_key=f"silver.{tr['dataset']}.task",
+                message=message
+            )
+            logger.info(f"📨 Dispatched: {tr['dataset']}")
+
+        publisher.close()
+
+        # Wait for completion events from workers
+        logger.info("⏳ Waiting for Silver workers to complete...")
+        result = wait_for_completion(
+            queue="silver.completed.events",
+            expected=len(transformers),
+            timeout=600  # 10 minutes (Silver is slower)
+        )
+
+        execution_time = (datetime.now() - start_time).total_seconds()
+
+        if result["success"]:
+            logger.info(f"✅ Silver dispatch completed: {result['received']}/{result['expected']} in {execution_time:.2f}s")
+        else:
+            logger.error(f"❌ Silver dispatch timeout: {result['received']}/{result['expected']}")
+            raise Exception(f"Silver layer timeout: only {result['received']}/{result['expected']} completed")
+
+        return {
+            "success": result["success"],
+            "execution_time": execution_time,
+            "transformers_dispatched": len(transformers),
+            "transformers_completed": result["received"],
+            "messages": result["messages"],
+        }
+
+    except Exception as e:
+        logger.error(f"❌ Silver dispatch failed: {e}")
+        raise
+
+
+@task(
+    name="dispatch-gold-rabbitmq",
+    description="Dispatch Gold modeling tasks to RabbitMQ workers",
+    retries=2,
+    retry_delay_seconds=30,
+    tags=["gold", "rabbitmq", "hybrid"],
+)
+def dispatch_gold_to_rabbitmq() -> Dict:
+    """
+    Dispatch Gold layer modeling to RabbitMQ workers.
+
+    Publishes dimension and fact table build tasks to gold queues
+    and waits for completion events from workers.
+
+    Returns:
+        Dict with dispatch results and completion status
+    """
+    logger = get_run_logger()
+    logger.info("📤 Dispatching Gold modeling tasks to RabbitMQ")
+
+    start_time = datetime.now()
+
+    # Dimension configurations (build first)
+    dimensions = [
+        {"table": "dim_customer", "table_type": "dimension"},
+        {"table": "dim_product", "table_type": "dimension"},
+        {"table": "dim_seller", "table_type": "dimension"},
+        {"table": "dim_date", "table_type": "dimension"},
+        {"table": "dim_location", "table_type": "dimension"},
+        {"table": "dim_payment_type", "table_type": "dimension"},
+    ]
+
+    # Fact table (build after dimensions)
+    facts = [
+        {"table": "fact_sales", "table_type": "fact"},
+    ]
+
+    try:
+        publisher = RabbitMQPublisher()
+
+        # Step 1: Dispatch dimension builds
+        logger.info("📨 Dispatching dimension builds...")
+        for dim in dimensions:
+            message = {
+                "action": "build",
+                "table": dim["table"],
+                "table_type": dim["table_type"],
+                "timestamp": datetime.now().isoformat(),
+            }
+            publisher.publish(
+                exchange="gold.exchange",
+                routing_key=f"gold.dimension.{dim['table']}",
+                message=message
+            )
+            logger.info(f"📨 Dispatched: {dim['table']}")
+
+        # Wait for dimensions to complete
+        logger.info("⏳ Waiting for dimension builds to complete...")
+        dim_result = wait_for_completion(
+            queue="gold.completed.events",
+            expected=len(dimensions),
+            timeout=300  # 5 minutes
+        )
+
+        if not dim_result["success"]:
+            raise Exception(f"Dimension builds timeout: only {dim_result['received']}/{len(dimensions)} completed")
+
+        logger.info(f"✅ Dimensions completed: {dim_result['received']}/{len(dimensions)}")
+
+        # Step 2: Dispatch fact table build
+        logger.info("📨 Dispatching fact table build...")
+        for fact in facts:
+            message = {
+                "action": "build",
+                "table": fact["table"],
+                "table_type": fact["table_type"],
+                "timestamp": datetime.now().isoformat(),
+            }
+            publisher.publish(
+                exchange="gold.exchange",
+                routing_key=f"gold.fact.{fact['table']}",
+                message=message
+            )
+            logger.info(f"📨 Dispatched: {fact['table']}")
+
+        publisher.close()
+
+        # Wait for fact table to complete
+        logger.info("⏳ Waiting for fact table build to complete...")
+        fact_result = wait_for_completion(
+            queue="gold.completed.events",
+            expected=len(facts),
+            timeout=300  # 5 minutes
+        )
+
+        execution_time = (datetime.now() - start_time).total_seconds()
+
+        if fact_result["success"]:
+            logger.info(f"✅ Gold dispatch completed in {execution_time:.2f}s")
+        else:
+            logger.error(f"❌ Fact table timeout")
+            raise Exception(f"Fact table timeout")
+
+        return {
+            "success": fact_result["success"],
+            "execution_time": execution_time,
+            "dimensions_completed": dim_result["received"],
+            "facts_completed": fact_result["received"],
+            "dim_messages": dim_result["messages"],
+            "fact_messages": fact_result["messages"],
+        }
+
+    except Exception as e:
+        logger.error(f"❌ Gold dispatch failed: {e}")
+        raise
+
+
+# ============================================================================
+# HYBRID FLOW (Prefect + RabbitMQ)
+# ============================================================================
+
+
+@flow(
+    name="olist-pipeline-rabbitmq",
+    description="Olist Pipeline with Prefect orchestration + RabbitMQ workers for Bronze",
+    retries=0,
+    log_prints=True,
+)
+def olist_pipeline_rabbitmq_flow():
+    """
+    Hybrid Pipeline Flow: Prefect orchestration + RabbitMQ workers.
+
+    This flow combines:
+    - Prefect: Task orchestration, retries, dependencies, UI monitoring
+    - RabbitMQ: Parallel processing for Bronze layer (independent CSV ingestion)
+
+    Flow:
+    1. Bronze: Dispatched to RabbitMQ workers (parallel CSV ingestion)
+    2. Silver: Direct Prefect tasks (sequential due to FK dependencies)
+    3. Gold: Direct Prefect tasks (dimensional modeling)
+
+    Note: Silver and Gold use direct execution (not workers) because they have
+    foreign key dependencies that require ordered processing.
+
+    Prerequisites:
+    - RabbitMQ topology initialized (make init-rabbitmq)
+    - Bronze workers running (make workers-up)
+
+    Returns:
+        Dict with complete pipeline results
+    """
+    logger = get_run_logger()
+    logger.info("=" * 80)
+    logger.info("🚀 STARTING OLIST PIPELINE (Prefect + RabbitMQ)")
+    logger.info("=" * 80)
+
+    pipeline_start = datetime.now()
+
+    # Step 1: Bronze Layer via RabbitMQ workers (parallel CSV ingestion)
+    logger.info("\n📥 STEP 1: Bronze Layer (via RabbitMQ workers - parallel)")
+    bronze_result = dispatch_bronze_to_rabbitmq()
+
+    if not bronze_result.get("success"):
+        logger.error("❌ Bronze layer failed. Stopping pipeline.")
+        return {"success": False, "failed_at": "bronze"}
+
+    # Step 2: Silver Layer via direct Prefect (ordered for FK constraints)
+    logger.info("\n🔄 STEP 2: Silver Layer (direct Prefect - ordered for FK)")
+    silver_start = datetime.now()
+    silver_result = silver_transformation_flow()
+    silver_time = (datetime.now() - silver_start).total_seconds()
+
+    if not silver_result.get("success"):
+        logger.error("❌ Silver layer failed. Stopping pipeline.")
+        return {"success": False, "failed_at": "silver"}
+
+    # Step 3: Gold Layer via direct Prefect (dimensional modeling)
+    logger.info("\n⭐ STEP 3: Gold Layer (direct Prefect - dimensional)")
+    gold_start = datetime.now()
+    gold_result = gold_modeling_flow()
+    gold_time = (datetime.now() - gold_start).total_seconds()
+
+    if not gold_result.get("success"):
+        logger.error("❌ Gold layer failed. Stopping pipeline.")
+        return {"success": False, "failed_at": "gold"}
+
+    # Summary
+    total_time = (datetime.now() - pipeline_start).total_seconds()
+
+    logger.info("\n" + "=" * 80)
+    logger.info("✅ HYBRID PIPELINE COMPLETED SUCCESSFULLY!")
+    logger.info("=" * 80)
+    logger.info(f"Bronze Layer (RabbitMQ): {bronze_result['execution_time']:.2f}s")
+    logger.info(f"Silver Layer (Prefect):  {silver_time:.2f}s")
+    logger.info(f"Gold Layer (Prefect):    {gold_time:.2f}s")
+    logger.info(f"Total Time: {total_time:.2f}s")
+    logger.info("=" * 80)
+
+    return {
+        "success": True,
+        "mode": "hybrid",
+        "total_execution_time": total_time,
+        "bronze": bronze_result,
+        "silver": {"execution_time": silver_time, **silver_result},
+        "gold": {"execution_time": gold_time, **gold_result},
+    }
+
+
+# ============================================================================
 # CLI INTERFACE
 # ============================================================================
 
@@ -872,9 +1250,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--flow",
         type=str,
-        choices=["bronze", "silver", "gold", "full"],
+        choices=["bronze", "silver", "gold", "full", "rabbitmq"],
         default="full",
-        help="Which flow to run (default: full)",
+        help="Which flow to run: bronze, silver, gold, full (sync), rabbitmq (hybrid)",
     )
 
     args = parser.parse_args()
@@ -891,6 +1269,8 @@ if __name__ == "__main__":
         result = silver_transformation_flow()
     elif args.flow == "gold":
         result = gold_modeling_flow()
+    elif args.flow == "rabbitmq":
+        result = olist_pipeline_rabbitmq_flow()
     else:  # full
         result = olist_pipeline_flow()
 
