@@ -1,11 +1,4 @@
-"""
-Silver Layer Consumer
-
-Consumes transformation tasks from RabbitMQ and transforms Bronze data to Silver layer.
-
-Usage:
-    python -m src.orchestration.silver_consumer
-"""
+"""Silver Layer Consumer - Transforms Bronze data to Silver layer via RabbitMQ."""
 
 import sys
 import uuid
@@ -13,7 +6,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.rabbitmq import RabbitMQConsumer, RabbitMQPublisher
@@ -33,7 +25,6 @@ class SilverConsumer(RabbitMQConsumer):
     """Consumer for Silver layer transformation tasks."""
 
     def __init__(self):
-        """Initialize Silver consumer."""
         super().__init__(queue_name="silver.transformation.tasks")
 
         self.publisher = RabbitMQPublisher()
@@ -42,7 +33,6 @@ class SilverConsumer(RabbitMQConsumer):
             task_name="silver_consumer"
         )
 
-        # Map dataset names to transformers
         self.transformers = {
             'customers': CustomersTransformer(),
             'sellers': SellersTransformer(),
@@ -50,40 +40,20 @@ class SilverConsumer(RabbitMQConsumer):
             'orders': OrdersTransformer(),
             'order_items': OrderItemsTransformer(),
             'order_payments': PaymentsTransformer(),
-            'payments': PaymentsTransformer(),  # Alias
+            'payments': PaymentsTransformer(),
             'order_reviews': ReviewsTransformer(),
-            'reviews': ReviewsTransformer(),  # Alias
+            'reviews': ReviewsTransformer(),
         }
 
         self.logger.info("silver_consumer_initialized")
 
     def process_message(self, message: Dict) -> bool:
-        """
-        Process Silver transformation message.
-
-        Message format:
-        {
-            "message_id": "uuid",
-            "timestamp": "ISO datetime",
-            "layer": "silver",
-            "dataset": "customers",
-            "transformer": "customers",
-            "action": "transform"
-        }
-
-        Args:
-            message: Message payload
-
-        Returns:
-            bool: True if processed successfully
-        """
         dataset = message.get('dataset') or message.get('transformer')
 
         if not dataset:
             self.logger.error("missing_dataset_in_message", message=message)
             return False
 
-        # Get transformer
         transformer = self.transformers.get(dataset)
         if not transformer:
             self.logger.error(
@@ -100,13 +70,11 @@ class SilverConsumer(RabbitMQConsumer):
         )
 
         try:
-            # Execute transformation
             start_time = datetime.now()
             result = transformer.transform()
             execution_time = (datetime.now() - start_time).total_seconds()
 
             if result.get('success'):
-                # Publish completion event
                 self.publish_completion_event(
                     original_message=message,
                     dataset=dataset,
@@ -123,7 +91,6 @@ class SilverConsumer(RabbitMQConsumer):
                 return True
 
             else:
-                # Transformation failed
                 self.logger.error(
                     "silver_transformation_failed",
                     dataset=dataset,
@@ -147,25 +114,15 @@ class SilverConsumer(RabbitMQConsumer):
         records_processed: int,
         execution_time: float
     ):
-        """
-        Publish Silver completion event to trigger Gold layer.
-
-        Args:
-            original_message: Original transformation message
-            dataset: Dataset name
-            records_processed: Number of records transformed
-            execution_time: Execution time in seconds
-        """
-        # Map dataset to dimension/fact table
         dataset_to_gold_table = {
             'customers': 'dim_customer',
             'sellers': 'dim_seller',
             'products': 'dim_product',
-            'orders': 'fact_sales',  # Orders contribute to fact
-            'order_items': 'fact_sales',  # Order items contribute to fact
+            'orders': 'fact_sales',
+            'order_items': 'fact_sales',
             'order_payments': 'dim_payment_type',
             'payments': 'dim_payment_type',
-            'order_reviews': 'fact_sales',  # Reviews contribute to fact
+            'order_reviews': 'fact_sales',
             'reviews': 'fact_sales',
         }
 
@@ -207,11 +164,9 @@ class SilverConsumer(RabbitMQConsumer):
                 dataset=dataset,
                 error=str(e)
             )
-            # Don't fail the message processing because of this
 
 
 def main():
-    """Main entry point for Silver consumer."""
     print("🥈 Starting Silver Layer Consumer...")
     print("  Queue: silver.transformation.tasks")
     print("  Press CTRL+C to stop\n")
