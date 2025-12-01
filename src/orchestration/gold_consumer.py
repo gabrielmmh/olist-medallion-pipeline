@@ -1,11 +1,4 @@
-"""
-Gold Layer Consumer
-
-Consumes dimension/fact build tasks from RabbitMQ and builds Gold layer tables.
-
-Usage:
-    python -m src.orchestration.gold_consumer
-"""
+"""Gold Layer Consumer - Builds Gold layer tables via RabbitMQ."""
 
 import sys
 import uuid
@@ -13,7 +6,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.rabbitmq import RabbitMQConsumer, RabbitMQPublisher
@@ -33,9 +25,6 @@ class GoldConsumer(RabbitMQConsumer):
     """Consumer for Gold layer dimension/fact build tasks."""
 
     def __init__(self):
-        """Initialize Gold consumer."""
-        # Listen to both dimension and fact queues
-        # In practice, we'll start two consumers or use a single one with multiple bindings
         super().__init__(queue_name="gold.dimension.tasks")
 
         self.publisher = RabbitMQPublisher()
@@ -44,7 +33,6 @@ class GoldConsumer(RabbitMQConsumer):
             task_name="gold_consumer"
         )
 
-        # Map table names to builders
         self.builders = {
             'dim_customer': CustomerDimensionBuilder(),
             'dim_product': ProductDimensionBuilder(),
@@ -58,25 +46,6 @@ class GoldConsumer(RabbitMQConsumer):
         self.logger.info("gold_consumer_initialized")
 
     def process_message(self, message: Dict) -> bool:
-        """
-        Process Gold build message.
-
-        Message format:
-        {
-            "message_id": "uuid",
-            "timestamp": "ISO datetime",
-            "layer": "gold",
-            "table": "dim_customer",
-            "table_type": "dimension",  # or "fact"
-            "action": "build"
-        }
-
-        Args:
-            message: Message payload
-
-        Returns:
-            bool: True if processed successfully
-        """
         table = message.get('table')
         table_type = message.get('table_type', 'dimension')
 
@@ -84,7 +53,6 @@ class GoldConsumer(RabbitMQConsumer):
             self.logger.error("missing_table_in_message", message=message)
             return False
 
-        # Get builder
         builder = self.builders.get(table)
         if not builder:
             self.logger.error(
@@ -102,10 +70,8 @@ class GoldConsumer(RabbitMQConsumer):
         )
 
         try:
-            # Execute build
             start_time = datetime.now()
 
-            # Special handling for dim_date (requires year parameters)
             if table == 'dim_date':
                 result = builder.build(start_year=2016, end_year=2020)
             else:
@@ -114,7 +80,6 @@ class GoldConsumer(RabbitMQConsumer):
             execution_time = (datetime.now() - start_time).total_seconds()
 
             if result.get('success'):
-                # Publish completion event
                 self.publish_completion_event(
                     original_message=message,
                     table=table,
@@ -132,7 +97,6 @@ class GoldConsumer(RabbitMQConsumer):
                 return True
 
             else:
-                # Build failed
                 self.logger.error(
                     "gold_build_failed",
                     table=table,
@@ -157,16 +121,6 @@ class GoldConsumer(RabbitMQConsumer):
         records_processed: int,
         execution_time: float
     ):
-        """
-        Publish Gold completion event.
-
-        Args:
-            original_message: Original build message
-            table: Table name
-            table_type: Type (dimension or fact)
-            records_processed: Number of records loaded
-            execution_time: Execution time in seconds
-        """
         completion_message = {
             "message_id": str(uuid.uuid4()),
             "timestamp": datetime.now().isoformat(),
@@ -182,14 +136,12 @@ class GoldConsumer(RabbitMQConsumer):
         }
 
         try:
-            # Publish to gold.completed.events
             self.publisher.publish(
                 exchange="gold.exchange",
                 routing_key=f"gold.{table_type}.completed",
                 message=completion_message
             )
 
-            # Also publish to notifications exchange (fanout)
             self.publisher.publish(
                 exchange="pipeline.notifications",
                 routing_key="",  # Fanout doesn't use routing keys
