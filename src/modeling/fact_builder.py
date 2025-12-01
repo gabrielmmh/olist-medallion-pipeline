@@ -1,8 +1,4 @@
-"""
-Fact Table Builder - Gold Layer
-
-Builds fact_sales table by joining Silver layer data with Gold dimensions.
-"""
+"""Fact Table Builder - Builds fact_sales from Silver data and Gold dimensions."""
 
 import sys
 from datetime import datetime
@@ -12,7 +8,6 @@ from typing import Dict
 import pandas as pd
 from sqlalchemy import text
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.database import get_db
@@ -24,13 +19,11 @@ class FactSalesBuilder:
     """Build fact_sales table from Silver layer and Gold dimensions."""
 
     def __init__(self):
-        """Initialize fact builder."""
         self.db = get_db()
         self.logger = PipelineLogger(
             pipeline_name="olist_pipeline", task_name="gold_fact_build"
         )
 
-        # Initialize metrics (fail-safe)
         try:
             self.metrics = MetricsServer.get_instance()
         except Exception as e:
@@ -47,7 +40,6 @@ class FactSalesBuilder:
         status: str,
         error_message: str = None,
     ):
-        """Log fact load to database."""
         query = """
             INSERT INTO gold.load_log (
                 table_name, records_loaded, records_updated, records_rejected,
@@ -75,87 +67,60 @@ class FactSalesBuilder:
             conn.commit()
 
     def build(self) -> Dict:
-        """
-        Build fact_sales table.
-
-        Joins Silver layer tables with Gold dimensions to populate fact table
-        with surrogate keys and metrics.
-        """
         start_time = datetime.now()
         self.logger.info("Building fact_sales")
 
         try:
-            # Read fact data from Silver with all necessary joins
             self.logger.info("Reading data from Silver layer...")
 
             query = """
                 WITH payments_agg AS (
-                    -- Aggregate payments per order (handle multiple payments)
                     SELECT
                         order_id,
                         SUM(payment_value) as total_payment_value,
-                        -- Get payment type with highest value (or first one)
                         (ARRAY_AGG(payment_type ORDER BY payment_value DESC))[1] as payment_type,
                         (ARRAY_AGG(payment_installments ORDER BY payment_value DESC))[1] as payment_installments
                     FROM silver.order_payments
                     GROUP BY order_id
                 ),
                 reviews_agg AS (
-                    -- Aggregate reviews per order (handle multiple reviews)
                     SELECT
                         order_id,
-                        -- Get most recent review score
                         (ARRAY_AGG(review_score ORDER BY review_creation_date DESC NULLS LAST))[1] as review_score
                     FROM silver.order_reviews
                     GROUP BY order_id
                 )
                 SELECT
-                    -- Natural keys (for joining with dimensions)
                     oi.order_id,
                     oi.order_item_id,
                     o.customer_id,
                     oi.product_id,
                     oi.seller_id,
-
-                    -- Order info
                     o.order_status,
                     o.order_purchase_timestamp,
                     o.order_delivered_customer_date as order_delivered_timestamp,
-
-                    -- Date keys (will be converted)
                     DATE(o.order_purchase_timestamp) as order_date,
                     DATE(o.order_delivered_customer_date) as delivery_date,
-
-                    -- Location info (for joining dim_location)
                     c.customer_city,
                     c.customer_state,
-
-                    -- Payment info (for joining dim_payment_type)
                     p.payment_type,
                     p.payment_installments,
-
-                    -- Metrics
-                    1 as item_quantity,  -- Olist always has quantity 1
+                    1 as item_quantity,
                     oi.price as item_price,
                     oi.freight_value,
                     oi.total_value as total_item_value,
                     p.total_payment_value as payment_value,
-
-                    -- Review score
                     r.review_score,
-
-                    -- Delivery metrics
                     o.days_to_delivery as delivery_days,
                     o.delivery_vs_estimate as delivery_vs_estimate_days,
                     o.is_late_delivery
-
                 FROM silver.order_items oi
                 INNER JOIN silver.orders o ON oi.order_id = o.order_id
                 INNER JOIN silver.customers c ON o.customer_id = c.customer_id
                 LEFT JOIN payments_agg p ON oi.order_id = p.order_id
                 LEFT JOIN reviews_agg r ON oi.order_id = r.order_id
-                WHERE o.order_status IN ('delivered', 'shipped', 'invoiced')  -- Valid sales only
-                  AND oi.price > 0;  -- Valid price
+                WHERE o.order_status IN ('delivered', 'shipped', 'invoiced')
+                  AND oi.price > 0;
             """
 
             df_fact = self.db.read_sql(query)
@@ -166,7 +131,6 @@ class FactSalesBuilder:
             if records_read == 0:
                 raise ValueError("No sales data found in Silver layer")
 
-            # Convert dates to date_key format (YYYYMMDD)
             df_fact["order_date_key"] = (
                 pd.to_datetime(df_fact["order_date"]).dt.strftime("%Y%m%d").astype(int)
             )
@@ -177,7 +141,6 @@ class FactSalesBuilder:
                 df_fact["delivery_date_key"], errors="coerce"
             )
 
-            # Load dimension lookups
             self.logger.info("Loading dimension lookups...")
 
             dim_customer = self.db.read_sql(
@@ -202,33 +165,23 @@ class FactSalesBuilder:
             """
             )
 
-            # Join with dimensions to get surrogate keys
             self.logger.info("Joining with dimensions...")
 
-            # Customer
             df_fact = df_fact.merge(
                 dim_customer, left_on="customer_id", right_on="customer_id", how="left"
             )
-
-            # Product
             df_fact = df_fact.merge(
                 dim_product, left_on="product_id", right_on="product_id", how="left"
             )
-
-            # Seller
             df_fact = df_fact.merge(
                 dim_seller, left_on="seller_id", right_on="seller_id", how="left"
             )
-
-            # Location
             df_fact = df_fact.merge(
                 dim_location,
                 left_on=["customer_city", "customer_state"],
                 right_on=["city", "state"],
                 how="left",
             )
-
-            # Payment Type
             df_fact = df_fact.merge(
                 dim_payment,
                 left_on=["payment_type", "payment_installments"],
@@ -236,7 +189,6 @@ class FactSalesBuilder:
                 how="left",
             )
 
-            # Check for missing keys
             missing_customer = df_fact["customer_key"].isna().sum()
             missing_product = df_fact["product_key"].isna().sum()
             missing_seller = df_fact["seller_key"].isna().sum()
@@ -260,7 +212,6 @@ class FactSalesBuilder:
                     f"{missing_payment} sales with missing payment_type_key"
                 )
 
-            # Remove records with missing dimension keys
             initial_count = len(df_fact)
             df_fact = df_fact.dropna(
                 subset=[
@@ -278,7 +229,6 @@ class FactSalesBuilder:
                     f"Rejected {records_rejected} records with missing dimension keys"
                 )
 
-            # Select final columns for fact table
             df_fact_final = df_fact[
                 [
                     "customer_key",
@@ -305,7 +255,6 @@ class FactSalesBuilder:
                 ]
             ].copy()
 
-            # Convert keys to int
             for col in [
                 "customer_key",
                 "product_key",
@@ -316,7 +265,6 @@ class FactSalesBuilder:
             ]:
                 df_fact_final[col] = df_fact_final[col].astype(int)
 
-            # Handle delivery_date_key NULLs (for orders not yet delivered)
             df_fact_final["delivery_date_key"] = (
                 df_fact_final["delivery_date_key"].fillna(0).astype(int)
             )
@@ -324,7 +272,6 @@ class FactSalesBuilder:
                 df_fact_final["delivery_date_key"] == 0, "delivery_date_key"
             ] = None
 
-            # Truncate and insert
             self.logger.info("Inserting into fact_sales...")
 
             with self.db.get_connection() as conn:
@@ -354,7 +301,6 @@ class FactSalesBuilder:
                 f"fact_sales built: {records_loaded} records, {records_rejected} rejected"
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_success(
@@ -392,7 +338,6 @@ class FactSalesBuilder:
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_failure(
