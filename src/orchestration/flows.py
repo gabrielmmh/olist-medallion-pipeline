@@ -1,20 +1,4 @@
-"""
-Prefect Flows - Olist E-Commerce Pipeline
-
-Complete orchestration of the data pipeline using Prefect 2.x:
-- Bronze Layer: Raw data ingestion
-- Silver Layer: Data transformation and cleaning
-- Gold Layer: Dimensional modeling (Star Schema)
-
-Usage:
-    # Run individual flows
-    python -m src.orchestration.flows --flow bronze
-    python -m src.orchestration.flows --flow silver
-    python -m src.orchestration.flows --flow gold
-
-    # Run complete pipeline
-    python -m src.orchestration.flows --flow full
-"""
+"""Prefect Flows for Olist E-Commerce Pipeline (Bronze → Silver → Gold)."""
 
 import sys
 from datetime import datetime, timedelta
@@ -24,7 +8,6 @@ from typing import Dict
 from prefect import flow, task
 from prefect.logging import get_run_logger
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.ingestion.ingest_olist import BronzeIngestion
@@ -50,11 +33,6 @@ from src.observability.metrics import MetricsServer
 from src.common.rabbitmq import RabbitMQPublisher, wait_for_completion
 
 
-# ============================================================================
-# BRONZE LAYER TASKS
-# ============================================================================
-
-
 @task(
     name="ingest-customers",
     description="Ingest raw customers data to Bronze layer",
@@ -63,7 +41,6 @@ from src.common.rabbitmq import RabbitMQPublisher, wait_for_completion
     tags=["bronze", "ingestion"],
 )
 def ingest_customers_task() -> Dict:
-    """Ingest customers CSV to Bronze."""
     logger = get_run_logger()
     logger.info("Starting customers ingestion")
 
@@ -87,7 +64,6 @@ def ingest_customers_task() -> Dict:
     tags=["bronze", "ingestion"],
 )
 def ingest_sellers_task() -> Dict:
-    """Ingest sellers CSV to Bronze."""
     logger = get_run_logger()
     logger.info("Starting sellers ingestion")
 
@@ -111,7 +87,6 @@ def ingest_sellers_task() -> Dict:
     tags=["bronze", "ingestion"],
 )
 def ingest_products_task() -> Dict:
-    """Ingest products CSV to Bronze."""
     logger = get_run_logger()
     logger.info("Starting products ingestion")
 
@@ -135,7 +110,6 @@ def ingest_products_task() -> Dict:
     tags=["bronze", "ingestion"],
 )
 def ingest_orders_task() -> Dict:
-    """Ingest orders CSV to Bronze."""
     logger = get_run_logger()
     logger.info("Starting orders ingestion")
 
@@ -159,7 +133,6 @@ def ingest_orders_task() -> Dict:
     tags=["bronze", "ingestion"],
 )
 def ingest_order_items_task() -> Dict:
-    """Ingest order items CSV to Bronze."""
     logger = get_run_logger()
     logger.info("Starting order items ingestion")
 
@@ -183,7 +156,6 @@ def ingest_order_items_task() -> Dict:
     tags=["bronze", "ingestion"],
 )
 def ingest_payments_task() -> Dict:
-    """Ingest payments CSV to Bronze."""
     logger = get_run_logger()
     logger.info("Starting payments ingestion")
 
@@ -207,7 +179,6 @@ def ingest_payments_task() -> Dict:
     tags=["bronze", "ingestion"],
 )
 def ingest_reviews_task() -> Dict:
-    """Ingest reviews CSV to Bronze."""
     logger = get_run_logger()
     logger.info("Starting reviews ingestion")
 
@@ -223,11 +194,6 @@ def ingest_reviews_task() -> Dict:
     return result.__dict__
 
 
-# ============================================================================
-# SILVER LAYER TASKS
-# ============================================================================
-
-
 @task(
     name="transform-customers",
     description="Transform customers to Silver layer",
@@ -236,7 +202,6 @@ def ingest_reviews_task() -> Dict:
     tags=["silver", "transformation"],
 )
 def transform_customers_task() -> Dict:
-    """Transform customers data."""
     logger = get_run_logger()
     logger.info("Starting customers transformation")
 
@@ -260,7 +225,6 @@ def transform_customers_task() -> Dict:
     tags=["silver", "transformation"],
 )
 def transform_sellers_task() -> Dict:
-    """Transform sellers data."""
     logger = get_run_logger()
     logger.info("Starting sellers transformation")
 
@@ -284,7 +248,6 @@ def transform_sellers_task() -> Dict:
     tags=["silver", "transformation"],
 )
 def transform_products_task() -> Dict:
-    """Transform products data."""
     logger = get_run_logger()
     logger.info("Starting products transformation")
 
@@ -308,7 +271,6 @@ def transform_products_task() -> Dict:
     tags=["silver", "transformation"],
 )
 def transform_orders_task() -> Dict:
-    """Transform orders data."""
     logger = get_run_logger()
     logger.info("Starting orders transformation")
 
@@ -332,7 +294,6 @@ def transform_orders_task() -> Dict:
     tags=["silver", "transformation"],
 )
 def transform_order_items_task() -> Dict:
-    """Transform order items data."""
     logger = get_run_logger()
     logger.info("Starting order items transformation")
 
@@ -356,7 +317,6 @@ def transform_order_items_task() -> Dict:
     tags=["silver", "transformation"],
 )
 def transform_payments_task() -> Dict:
-    """Transform payments data."""
     logger = get_run_logger()
     logger.info("Starting payments transformation")
 
@@ -380,7 +340,6 @@ def transform_payments_task() -> Dict:
     tags=["silver", "transformation"],
 )
 def transform_reviews_task() -> Dict:
-    """Transform reviews data."""
     logger = get_run_logger()
     logger.info("Starting reviews transformation")
 
@@ -396,11 +355,6 @@ def transform_reviews_task() -> Dict:
     return result
 
 
-# ============================================================================
-# GOLD LAYER TASKS
-# ============================================================================
-
-
 @task(
     name="build-dim-customer",
     description="Build customer dimension",
@@ -409,7 +363,6 @@ def transform_reviews_task() -> Dict:
     tags=["gold", "dimension"],
 )
 def build_dim_customer_task() -> Dict:
-    """Build customer dimension."""
     logger = get_run_logger()
     logger.info("Building dim_customer")
 
@@ -433,7 +386,6 @@ def build_dim_customer_task() -> Dict:
     tags=["gold", "dimension"],
 )
 def build_dim_product_task() -> Dict:
-    """Build product dimension."""
     logger = get_run_logger()
     logger.info("Building dim_product")
 
@@ -457,7 +409,6 @@ def build_dim_product_task() -> Dict:
     tags=["gold", "dimension"],
 )
 def build_dim_seller_task() -> Dict:
-    """Build seller dimension."""
     logger = get_run_logger()
     logger.info("Building dim_seller")
 
@@ -481,7 +432,6 @@ def build_dim_seller_task() -> Dict:
     tags=["gold", "dimension"],
 )
 def build_dim_date_task() -> Dict:
-    """Build date dimension."""
     logger = get_run_logger()
     logger.info("Building dim_date")
 
@@ -505,7 +455,6 @@ def build_dim_date_task() -> Dict:
     tags=["gold", "dimension"],
 )
 def build_dim_location_task() -> Dict:
-    """Build location dimension."""
     logger = get_run_logger()
     logger.info("Building dim_location")
 
@@ -529,7 +478,6 @@ def build_dim_location_task() -> Dict:
     tags=["gold", "dimension"],
 )
 def build_dim_payment_type_task() -> Dict:
-    """Build payment type dimension."""
     logger = get_run_logger()
     logger.info("Building dim_payment_type")
 
@@ -553,7 +501,6 @@ def build_dim_payment_type_task() -> Dict:
     tags=["gold", "fact"],
 )
 def build_fact_sales_task() -> Dict:
-    """Build fact sales table."""
     logger = get_run_logger()
     logger.info("Building fact_sales")
 
@@ -569,11 +516,6 @@ def build_fact_sales_task() -> Dict:
     return result
 
 
-# ============================================================================
-# FLOWS
-# ============================================================================
-
-
 @flow(
     name="bronze-ingestion",
     description="Ingest all raw CSV files to Bronze layer",
@@ -582,18 +524,11 @@ def build_fact_sales_task() -> Dict:
     log_prints=True,
 )
 def bronze_ingestion_flow():
-    """
-    Bronze Layer Flow: Ingest all CSV files in parallel.
-
-    Returns:
-        Dict with ingestion results
-    """
     logger = get_run_logger()
     logger.info("🔵 Starting Bronze Layer Ingestion Flow")
 
     start_time = datetime.now()
 
-    # Run ingestion tasks in parallel
     customers_result = ingest_customers_task()
     sellers_result = ingest_sellers_task()
     products_result = ingest_products_task()
@@ -606,7 +541,6 @@ def bronze_ingestion_flow():
 
     logger.info(f"✅ Bronze ingestion completed in {execution_time:.2f}s")
 
-    # Record flow metrics
     try:
         metrics = MetricsServer.get_instance()
         total_records = sum(r.get('records_inserted', 0) for r in [
@@ -645,20 +579,11 @@ def bronze_ingestion_flow():
     log_prints=True,
 )
 def silver_transformation_flow():
-    """
-    Silver Layer Flow: Transform Bronze data to Silver.
-
-    Transformations run sequentially due to dependencies.
-
-    Returns:
-        Dict with transformation results
-    """
     logger = get_run_logger()
     logger.info("🥈 Starting Silver Layer Transformation Flow")
 
     start_time = datetime.now()
 
-    # Run transformations sequentially (due to FK dependencies)
     customers_result = transform_customers_task()
     sellers_result = transform_sellers_task()
     products_result = transform_products_task()
@@ -671,7 +596,6 @@ def silver_transformation_flow():
 
     logger.info(f"✅ Silver transformation completed in {execution_time:.2f}s")
 
-    # Record flow metrics
     try:
         metrics = MetricsServer.get_instance()
         total_records = sum(r.get('records_written', 0) for r in [
@@ -710,22 +634,11 @@ def silver_transformation_flow():
     log_prints=True,
 )
 def gold_modeling_flow():
-    """
-    Gold Layer Flow: Build Star Schema.
-
-    Steps:
-    1. Build all dimensions (in parallel)
-    2. Build fact table (after dimensions)
-
-    Returns:
-        Dict with modeling results
-    """
     logger = get_run_logger()
     logger.info("🌟 Starting Gold Layer Modeling Flow")
 
     start_time = datetime.now()
 
-    # Build dimensions in parallel
     logger.info("Building dimensions...")
     customer_result = build_dim_customer_task()
     product_result = build_dim_product_task()
@@ -734,7 +647,6 @@ def gold_modeling_flow():
     location_result = build_dim_location_task()
     payment_type_result = build_dim_payment_type_task()
 
-    # Build fact table after dimensions
     logger.info("Building fact table...")
     fact_result = build_fact_sales_task()
 
@@ -742,7 +654,6 @@ def gold_modeling_flow():
 
     logger.info(f"✅ Gold modeling completed in {execution_time:.2f}s")
 
-    # Record flow metrics
     try:
         metrics = MetricsServer.get_instance()
         total_records = sum(r.get('records_loaded', 0) for r in [
@@ -780,17 +691,6 @@ def gold_modeling_flow():
     log_prints=True,
 )
 def olist_pipeline_flow():
-    """
-    Complete Pipeline Flow: Bronze → Silver → Gold.
-
-    Executes the entire data pipeline in sequence:
-    1. Bronze: Ingest raw CSV files
-    2. Silver: Transform and clean data
-    3. Gold: Build Star Schema for analytics
-
-    Returns:
-        Dict with complete pipeline results
-    """
     logger = get_run_logger()
     logger.info("=" * 80)
     logger.info("🚀 STARTING OLIST E-COMMERCE DATA PIPELINE")
@@ -822,7 +722,6 @@ def olist_pipeline_flow():
         logger.error("❌ Gold layer failed. Stopping pipeline.")
         return {"success": False, "failed_at": "gold"}
 
-    # Summary
     total_time = (datetime.now() - pipeline_start).total_seconds()
 
     logger.info("\n" + "=" * 80)
@@ -834,10 +733,8 @@ def olist_pipeline_flow():
     logger.info(f"Total Time: {total_time:.2f}s")
     logger.info("=" * 80)
 
-    # Record complete pipeline metrics
     try:
         metrics = MetricsServer.get_instance()
-        # Calculate total records from all layers
         bronze_records = sum(r.get('records_inserted', 0) for r in bronze_result.get('results', {}).values())
         silver_records = sum(r.get('records_written', 0) for r in silver_result.get('results', {}).values())
         gold_records = sum(r.get('records_loaded', 0) for r in gold_result.get('results', {}).values())
@@ -861,11 +758,6 @@ def olist_pipeline_flow():
     }
 
 
-# ============================================================================
-# HYBRID TASKS (Prefect + RabbitMQ)
-# ============================================================================
-
-
 @task(
     name="dispatch-bronze-rabbitmq",
     description="Dispatch Bronze ingestion tasks to RabbitMQ workers",
@@ -874,21 +766,11 @@ def olist_pipeline_flow():
     tags=["bronze", "rabbitmq", "hybrid"],
 )
 def dispatch_bronze_to_rabbitmq() -> Dict:
-    """
-    Dispatch Bronze layer ingestion to RabbitMQ workers.
-
-    Publishes 7 messages (one per dataset) to bronze.ingestion.tasks queue
-    and waits for completion events from workers.
-
-    Returns:
-        Dict with dispatch results and completion status
-    """
     logger = get_run_logger()
     logger.info("📤 Dispatching Bronze ingestion tasks to RabbitMQ")
 
     start_time = datetime.now()
 
-    # Dataset configurations - names must match RabbitMQ routing keys
     datasets = [
         {"dataset": "customers", "csv_file": "olist_customers_dataset.csv"},
         {"dataset": "sellers", "csv_file": "olist_sellers_dataset.csv"},
@@ -902,7 +784,6 @@ def dispatch_bronze_to_rabbitmq() -> Dict:
     try:
         publisher = RabbitMQPublisher()
 
-        # Publish ingestion tasks
         for ds in datasets:
             message = {
                 "action": "ingest",
@@ -919,7 +800,6 @@ def dispatch_bronze_to_rabbitmq() -> Dict:
 
         publisher.close()
 
-        # Wait for completion events from workers
         logger.info("⏳ Waiting for Bronze workers to complete...")
         result = wait_for_completion(
             queue="bronze.completed.events",
@@ -956,21 +836,11 @@ def dispatch_bronze_to_rabbitmq() -> Dict:
     tags=["silver", "rabbitmq", "hybrid"],
 )
 def dispatch_silver_to_rabbitmq() -> Dict:
-    """
-    Dispatch Silver layer transformation to RabbitMQ workers.
-
-    Publishes 7 messages (one per transformer) to silver.transformation.tasks queue
-    and waits for completion events from workers.
-
-    Returns:
-        Dict with dispatch results and completion status
-    """
     logger = get_run_logger()
     logger.info("📤 Dispatching Silver transformation tasks to RabbitMQ")
 
     start_time = datetime.now()
 
-    # Transformer configurations
     transformers = [
         {"dataset": "customers", "transformer": "CustomersTransformer"},
         {"dataset": "sellers", "transformer": "SellersTransformer"},
@@ -984,7 +854,6 @@ def dispatch_silver_to_rabbitmq() -> Dict:
     try:
         publisher = RabbitMQPublisher()
 
-        # Publish transformation tasks
         for tr in transformers:
             message = {
                 "action": "transform",
@@ -1001,7 +870,6 @@ def dispatch_silver_to_rabbitmq() -> Dict:
 
         publisher.close()
 
-        # Wait for completion events from workers
         logger.info("⏳ Waiting for Silver workers to complete...")
         result = wait_for_completion(
             queue="silver.completed.events",
@@ -1038,21 +906,11 @@ def dispatch_silver_to_rabbitmq() -> Dict:
     tags=["gold", "rabbitmq", "hybrid"],
 )
 def dispatch_gold_to_rabbitmq() -> Dict:
-    """
-    Dispatch Gold layer modeling to RabbitMQ workers.
-
-    Publishes dimension and fact table build tasks to gold queues
-    and waits for completion events from workers.
-
-    Returns:
-        Dict with dispatch results and completion status
-    """
     logger = get_run_logger()
     logger.info("📤 Dispatching Gold modeling tasks to RabbitMQ")
 
     start_time = datetime.now()
 
-    # Dimension configurations (build first)
     dimensions = [
         {"table": "dim_customer", "table_type": "dimension"},
         {"table": "dim_product", "table_type": "dimension"},
@@ -1062,7 +920,6 @@ def dispatch_gold_to_rabbitmq() -> Dict:
         {"table": "dim_payment_type", "table_type": "dimension"},
     ]
 
-    # Fact table (build after dimensions)
     facts = [
         {"table": "fact_sales", "table_type": "fact"},
     ]
@@ -1070,7 +927,6 @@ def dispatch_gold_to_rabbitmq() -> Dict:
     try:
         publisher = RabbitMQPublisher()
 
-        # Step 1: Dispatch dimension builds
         logger.info("📨 Dispatching dimension builds...")
         for dim in dimensions:
             message = {
@@ -1086,7 +942,6 @@ def dispatch_gold_to_rabbitmq() -> Dict:
             )
             logger.info(f"📨 Dispatched: {dim['table']}")
 
-        # Wait for dimensions to complete
         logger.info("⏳ Waiting for dimension builds to complete...")
         dim_result = wait_for_completion(
             queue="gold.completed.events",
@@ -1099,7 +954,6 @@ def dispatch_gold_to_rabbitmq() -> Dict:
 
         logger.info(f"✅ Dimensions completed: {dim_result['received']}/{len(dimensions)}")
 
-        # Step 2: Dispatch fact table build
         logger.info("📨 Dispatching fact table build...")
         for fact in facts:
             message = {
@@ -1117,7 +971,6 @@ def dispatch_gold_to_rabbitmq() -> Dict:
 
         publisher.close()
 
-        # Wait for fact table to complete
         logger.info("⏳ Waiting for fact table build to complete...")
         fact_result = wait_for_completion(
             queue="gold.completed.events",
@@ -1147,11 +1000,6 @@ def dispatch_gold_to_rabbitmq() -> Dict:
         raise
 
 
-# ============================================================================
-# HYBRID FLOW (Prefect + RabbitMQ)
-# ============================================================================
-
-
 @flow(
     name="olist-pipeline-rabbitmq",
     description="Olist Pipeline with Prefect orchestration + RabbitMQ workers for Bronze",
@@ -1159,28 +1007,7 @@ def dispatch_gold_to_rabbitmq() -> Dict:
     log_prints=True,
 )
 def olist_pipeline_rabbitmq_flow():
-    """
-    Hybrid Pipeline Flow: Prefect orchestration + RabbitMQ workers.
-
-    This flow combines:
-    - Prefect: Task orchestration, retries, dependencies, UI monitoring
-    - RabbitMQ: Parallel processing for Bronze layer (independent CSV ingestion)
-
-    Flow:
-    1. Bronze: Dispatched to RabbitMQ workers (parallel CSV ingestion)
-    2. Silver: Direct Prefect tasks (sequential due to FK dependencies)
-    3. Gold: Direct Prefect tasks (dimensional modeling)
-
-    Note: Silver and Gold use direct execution (not workers) because they have
-    foreign key dependencies that require ordered processing.
-
-    Prerequisites:
-    - RabbitMQ topology initialized (make init-rabbitmq)
-    - Bronze workers running (make workers-up)
-
-    Returns:
-        Dict with complete pipeline results
-    """
+    """Hybrid flow: Bronze via RabbitMQ workers, Silver/Gold via direct Prefect."""
     logger = get_run_logger()
     logger.info("=" * 80)
     logger.info("🚀 STARTING OLIST PIPELINE (Prefect + RabbitMQ)")
@@ -1216,7 +1043,6 @@ def olist_pipeline_rabbitmq_flow():
         logger.error("❌ Gold layer failed. Stopping pipeline.")
         return {"success": False, "failed_at": "gold"}
 
-    # Summary
     total_time = (datetime.now() - pipeline_start).total_seconds()
 
     logger.info("\n" + "=" * 80)
@@ -1238,10 +1064,6 @@ def olist_pipeline_rabbitmq_flow():
     }
 
 
-# ============================================================================
-# CLI INTERFACE
-# ============================================================================
-
 if __name__ == "__main__":
     import argparse
     import os
@@ -1257,8 +1079,7 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    # Start metrics server
-    metrics_port = int(os.getenv('METRICS_PORT', '8001'))  # Use 8001 for Prefect flows
+    metrics_port = int(os.getenv('METRICS_PORT', '8001'))
     MetricsServer.start_server(port=metrics_port)
 
     print(f"\n🚀 Running {args.flow} flow...\n")
