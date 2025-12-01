@@ -30,6 +30,7 @@ Pipeline de engenharia de dados implementando a **Arquitetura Medallion** (Bronz
 |------------|------------|
 | **Banco de Dados** | PostgreSQL 16 |
 | **Orquestração** | Prefect 2.14 |
+| **Mensageria** | RabbitMQ 3.13 |
 | **Monitoramento** | Prometheus + Grafana |
 | **Linguagem** | Python 3.11 |
 | **Containers** | Docker Compose |
@@ -120,7 +121,17 @@ make gold           # Executar apenas camada Gold
 make shell          # Abrir shell no container do pipeline
 ```
 
+### Pipeline Híbrido (Prefect + RabbitMQ)
+```bash
+make init-rabbitmq    # Inicializar topologia RabbitMQ
+make workers-up       # Subir workers (bronze x3, silver x2, gold x2)
+make pipeline-rabbitmq # Executar pipeline híbrido
+make workers-down     # Parar workers
+```
+
 > **Nota:** O pipeline utiliza Prefect 2.x para orquestração. Acompanhe as execuções em http://localhost:4200
+>
+> O pipeline híbrido usa RabbitMQ para paralelizar a ingestão Bronze via workers.
 
 ### Desenvolvimento
 ```bash
@@ -144,6 +155,7 @@ make run-all        # Workflow completo: reset DB → pipeline → testes
 | **Prefect UI** | http://localhost:4200 | — |
 | **Grafana** | http://localhost:3000 | `admin` / `admin123` |
 | **Prometheus** | http://localhost:9090 | — |
+| **RabbitMQ** | http://localhost:15672 | `olist` / `olist123` |
 | **PostgreSQL** | localhost:5432 | `olist` / `olist123` |
 
 ---
