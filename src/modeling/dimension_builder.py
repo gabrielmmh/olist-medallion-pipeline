@@ -1,8 +1,4 @@
-"""
-Dimension Builder - Gold Layer
-
-Builds and populates dimension tables from Silver layer data.
-"""
+"""Dimension Builder - Populates Gold layer dimension tables."""
 
 import sys
 from datetime import datetime, timedelta
@@ -12,7 +8,6 @@ from typing import Dict
 import pandas as pd
 from sqlalchemy import text
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.database import get_db
@@ -24,13 +19,11 @@ class DimensionBuilder:
     """Base class for dimension building."""
 
     def __init__(self):
-        """Initialize dimension builder."""
         self.db = get_db()
         self.logger = PipelineLogger(
             pipeline_name="olist_pipeline", task_name="gold_dimension_build"
         )
 
-        # Initialize metrics (fail-safe)
         try:
             self.metrics = MetricsServer.get_instance()
         except Exception as e:
@@ -47,7 +40,6 @@ class DimensionBuilder:
         status: str,
         error_message: str = None,
     ):
-        """Log dimension load to database."""
         query = """
             INSERT INTO gold.load_log (
                 table_name, records_loaded, records_updated, records_rejected,
@@ -76,21 +68,17 @@ class DimensionBuilder:
 
 
 class CustomerDimensionBuilder(DimensionBuilder):
-    """Build dim_customer from Silver layer."""
 
     def build(self) -> Dict:
-        """Build customer dimension."""
         start_time = datetime.now()
         self.logger.info("Building dim_customer")
 
         try:
-            # Read from Silver
             df = self.db.read_sql("SELECT * FROM silver.customers;")
             records_read = len(df)
 
             self.logger.info(f"Read {records_read} customers from Silver")
 
-            # Select and rename columns for dimension
             df_dim = df[
                 [
                     "customer_id",
@@ -102,7 +90,6 @@ class CustomerDimensionBuilder(DimensionBuilder):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(
                     text("TRUNCATE TABLE gold.dim_customer RESTART IDENTITY CASCADE;")
@@ -130,7 +117,6 @@ class CustomerDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_customer built: {records_loaded} records")
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_success(
@@ -162,7 +148,6 @@ class CustomerDimensionBuilder(DimensionBuilder):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_failure(
@@ -177,10 +162,8 @@ class CustomerDimensionBuilder(DimensionBuilder):
 
 
 class ProductDimensionBuilder(DimensionBuilder):
-    """Build dim_product from Silver layer."""
 
     def build(self) -> Dict:
-        """Build product dimension."""
         start_time = datetime.now()
         self.logger.info("Building dim_product")
 
@@ -188,7 +171,6 @@ class ProductDimensionBuilder(DimensionBuilder):
             df = self.db.read_sql("SELECT * FROM silver.products;")
             records_read = len(df)
 
-            # Select columns for dimension
             df_dim = df[
                 [
                     "product_id",
@@ -203,7 +185,6 @@ class ProductDimensionBuilder(DimensionBuilder):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(
                     text("TRUNCATE TABLE gold.dim_product RESTART IDENTITY CASCADE;")
@@ -231,7 +212,6 @@ class ProductDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_product built: {records_loaded} records")
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_success(
@@ -263,7 +243,6 @@ class ProductDimensionBuilder(DimensionBuilder):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_failure(
@@ -278,10 +257,8 @@ class ProductDimensionBuilder(DimensionBuilder):
 
 
 class SellerDimensionBuilder(DimensionBuilder):
-    """Build dim_seller from Silver layer."""
 
     def build(self) -> Dict:
-        """Build seller dimension."""
         start_time = datetime.now()
         self.logger.info("Building dim_seller")
 
@@ -289,7 +266,6 @@ class SellerDimensionBuilder(DimensionBuilder):
             df = self.db.read_sql("SELECT * FROM silver.sellers;")
             records_read = len(df)
 
-            # Select columns for dimension
             df_dim = df[
                 [
                     "seller_id",
@@ -300,7 +276,6 @@ class SellerDimensionBuilder(DimensionBuilder):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(
                     text("TRUNCATE TABLE gold.dim_seller RESTART IDENTITY CASCADE;")
@@ -328,7 +303,6 @@ class SellerDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_seller built: {records_loaded} records")
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_success(
@@ -360,7 +334,6 @@ class SellerDimensionBuilder(DimensionBuilder):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_failure(
@@ -375,26 +348,16 @@ class SellerDimensionBuilder(DimensionBuilder):
 
 
 class DateDimensionBuilder(DimensionBuilder):
-    """Build dim_date (pre-populated time dimension)."""
 
     def build(self, start_year: int = 2016, end_year: int = 2020) -> Dict:
-        """
-        Build date dimension with all dates in range.
-
-        Args:
-            start_year: First year to include
-            end_year: Last year to include
-        """
         start_time = datetime.now()
         self.logger.info(f"Building dim_date ({start_year}-{end_year})")
 
         try:
-            # Generate date range
             start_date = datetime(start_year, 1, 1)
             end_date = datetime(end_year, 12, 31)
             date_range = pd.date_range(start=start_date, end=end_date, freq="D")
 
-            # Create dimension dataframe
             df_dates = pd.DataFrame(
                 {
                     "full_date": date_range,
@@ -443,7 +406,6 @@ class DateDimensionBuilder(DimensionBuilder):
                 f"dim_date built: {records_loaded} dates ({start_year}-{end_year})"
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_success(
@@ -475,7 +437,6 @@ class DateDimensionBuilder(DimensionBuilder):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_failure(
@@ -490,15 +451,12 @@ class DateDimensionBuilder(DimensionBuilder):
 
 
 class LocationDimensionBuilder(DimensionBuilder):
-    """Build dim_location from Silver layer."""
 
     def build(self) -> Dict:
-        """Build location dimension from customers."""
         start_time = datetime.now()
         self.logger.info("Building dim_location")
 
         try:
-            # Get unique locations from customers (one entry per city/state)
             df = self.db.read_sql(
                 """
                 SELECT DISTINCT
@@ -513,12 +471,9 @@ class LocationDimensionBuilder(DimensionBuilder):
             """
             )
 
-            # Add zip_code_prefix as NULL (not critical for OLAP analysis)
             df["zip_code_prefix"] = None
-
             records_read = len(df)
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(
                     text("TRUNCATE TABLE gold.dim_location RESTART IDENTITY CASCADE;")
@@ -546,7 +501,6 @@ class LocationDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_location built: {records_loaded} locations")
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_success(
@@ -578,7 +532,6 @@ class LocationDimensionBuilder(DimensionBuilder):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_failure(
@@ -593,15 +546,12 @@ class LocationDimensionBuilder(DimensionBuilder):
 
 
 class PaymentTypeDimensionBuilder(DimensionBuilder):
-    """Build dim_payment_type from Silver layer."""
 
     def build(self) -> Dict:
-        """Build payment type dimension."""
         start_time = datetime.now()
         self.logger.info("Building dim_payment_type")
 
         try:
-            # Get unique payment types and installments
             df = self.db.read_sql(
                 """
                 SELECT DISTINCT
@@ -614,7 +564,6 @@ class PaymentTypeDimensionBuilder(DimensionBuilder):
 
             records_read = len(df)
 
-            # Add descriptive attributes
             payment_descriptions = {
                 "credit_card": "Credit Card Payment",
                 "boleto": "Boleto Bancário (Bank Slip)",
@@ -629,7 +578,6 @@ class PaymentTypeDimensionBuilder(DimensionBuilder):
             df["is_credit"] = df["payment_type"].isin(["credit_card", "voucher"])
             df["allows_installments"] = df["payment_type"] == "credit_card"
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(
                     text(
@@ -659,7 +607,6 @@ class PaymentTypeDimensionBuilder(DimensionBuilder):
 
             self.logger.info(f"dim_payment_type built: {records_loaded} payment types")
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_success(
@@ -691,7 +638,6 @@ class PaymentTypeDimensionBuilder(DimensionBuilder):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_gold_build_failure(
