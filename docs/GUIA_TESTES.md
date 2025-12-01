@@ -213,9 +213,106 @@ make validate-data
 
 ---
 
-## 3. Qualidade de Dados
+## 3. Pipeline Híbrido (Prefect + RabbitMQ)
 
-### 3.1 Integridade Referencial
+O projeto suporta dois modos de execução:
+- **`make pipeline`**: Pipeline síncrono (Prefect apenas)
+- **`make pipeline-rabbitmq`**: Pipeline híbrido (Prefect + RabbitMQ workers)
+
+### 3.1 Executar Pipeline Híbrido
+
+```bash
+# 1. Subir infraestrutura (inclui RabbitMQ)
+make up
+
+# 2. Inicializar topologia RabbitMQ
+make init-rabbitmq
+
+# 3. Criar tabelas
+make create-tables
+
+# 4. Subir workers RabbitMQ
+make workers-up
+
+# 5. Executar pipeline híbrido
+make pipeline-rabbitmq
+```
+
+**Tempo esperado:** ~97s (Bronze RabbitMQ ~11s, Silver ~47s, Gold ~38s)
+
+**Resultado esperado:**
+```
+🚀 STARTING OLIST PIPELINE (Prefect + RabbitMQ)
+================================================================================
+📥 STEP 1: Bronze Layer (via RabbitMQ workers - parallel)
+✅ Bronze dispatch completed: 7/7 in 11.18s
+
+🔄 STEP 2: Silver Layer (direct Prefect - ordered for FK)
+✅ Silver transformation completed in 46.97s
+
+⭐ STEP 3: Gold Layer (direct Prefect - dimensional)
+✅ Gold modeling completed in 37.84s
+
+================================================================================
+✅ HYBRID PIPELINE COMPLETED SUCCESSFULLY!
+================================================================================
+Bronze Layer (RabbitMQ): 11.18s
+Silver Layer (Prefect):  46.97s
+Gold Layer (Prefect):    38.02s
+Total Time: 97.11s
+================================================================================
+```
+
+### 3.2 Verificar RabbitMQ
+
+Acesse http://localhost:15672 (olist / olist123)
+
+| Queue | Expected |
+|-------|----------|
+| `bronze.ingestion.tasks` | 0 mensagens (consumidas) |
+| `bronze.completed.events` | 0 mensagens (consumidas) |
+| Consumers | 3 bronze-workers |
+
+### 3.3 Monitorar Workers
+
+```bash
+# Ver status dos workers
+docker compose ps | grep worker
+
+# Ver logs dos workers
+make workers-logs
+
+# Parar workers
+make workers-down
+```
+
+### 3.4 Arquitetura Híbrida
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                      PREFECT FLOW                               │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐         │
+│  │ Bronze Task │ →  │ Silver Flow │ →  │  Gold Flow  │         │
+│  │  (dispatch) │    │  (direct)   │    │  (direct)   │         │
+│  └──────┬──────┘    └─────────────┘    └─────────────┘         │
+└─────────┼──────────────────────────────────────────────────────┘
+          ↓
+┌─────────────────────────────────────────────────────────────────┐
+│                      RABBITMQ                                   │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │ bronze.ingestion.tasks → bronze-workers (x3) → DB       │   │
+│  │ bronze.completed.events ← workers notify completion     │   │
+│  └─────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Nota:** Silver e Gold usam execução direta (não workers) porque possuem foreign keys que requerem processamento ordenado.
+
+---
+
+## 4. Qualidade de Dados
+
+### 4.1 Integridade Referencial
 
 ```sql
 -- Verificar FKs órfãs (deve retornar 0)
@@ -232,7 +329,7 @@ SELECT COUNT(*) FROM gold.fact_sales f
 WHERE NOT EXISTS (SELECT 1 FROM gold.dim_date d WHERE d.date_key = f.order_date_key);
 ```
 
-### 3.2 Deduplicação
+### 4.2 Deduplicação
 
 ```sql
 -- Verificar duplicatas em dimensões (deve retornar 0 linhas)
@@ -246,7 +343,7 @@ SELECT seller_id, COUNT(*) FROM gold.dim_seller
 GROUP BY seller_id HAVING COUNT(*) > 1;
 ```
 
-### 3.3 Valores Nulos
+### 4.3 Valores Nulos
 
 ```sql
 -- NULLs em campos obrigatórios (deve retornar todos 0)
@@ -262,15 +359,15 @@ FROM gold.fact_sales;
 
 ---
 
-## 4. Performance
+## 5. Performance
 
-### 4.1 Criar Índices
+### 5.1 Criar Índices
 
 ```bash
 make create-indexes
 ```
 
-### 4.2 Benchmark de Queries
+### 5.2 Benchmark de Queries
 
 ```bash
 make db-shell
@@ -303,15 +400,15 @@ LIMIT 10;
 
 ---
 
-## 5. Dashboards Grafana
+## 6. Dashboards Grafana
 
-### 5.1 Verificar Dashboards
+### 6.1 Verificar Dashboards
 
 1. Acesse http://localhost:3000
 2. Navegue para **Dashboards → Browse → Olist E-Commerce**
 3. Verifique que existem 4 dashboards
 
-### 5.2 Testar Cada Dashboard
+### 6.2 Testar Cada Dashboard
 
 | Dashboard | Validar |
 |-----------|---------|
@@ -320,14 +417,14 @@ LIMIT 10;
 | Data Quality & Observability | Taxa de rejeição < 1% |
 | Revenue & Growth Analytics | Top categorias e vendedores carregando |
 
-### 5.3 Testar Filtros
+### 6.3 Testar Filtros
 
 - Selecione diferentes valores nos dropdowns (Layer, Region, Category)
 - Verifique que os painéis atualizam corretamente
 
 ---
 
-## 6. Testes Automatizados
+## 7. Testes Automatizados
 
 ```bash
 make test
@@ -344,9 +441,11 @@ make test
 - [ ] Grafana acessível, data sources conectados
 - [ ] Prometheus acessível, targets visíveis
 - [ ] Prefect UI acessível
+- [ ] RabbitMQ acessível (http://localhost:15672)
 
 ### Pipeline
-- [ ] Pipeline executa sem erros
+- [ ] Pipeline síncrono executa sem erros (`make pipeline`)
+- [ ] Pipeline híbrido executa sem erros (`make pipeline-rabbitmq`)
 - [ ] Idempotência validada
 
 ### Dados
