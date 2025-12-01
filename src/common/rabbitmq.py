@@ -467,6 +467,166 @@ class RabbitMQConsumer:
         self.connection.close()
 
 
+def wait_for_completion(
+    queue: str,
+    expected: int,
+    timeout: int = 300,
+    host: str = None,
+    port: int = None,
+    user: str = None,
+    password: str = None,
+    vhost: str = None
+) -> Dict[str, Any]:
+    """
+    Wait for N completion messages from a queue with timeout.
+
+    This function creates a dedicated connection to consume completion events
+    without interfering with other consumers. Used by Prefect tasks to wait
+    for RabbitMQ workers to finish processing.
+
+    Args:
+        queue: Queue name to consume from (e.g., 'bronze.completed.events')
+        expected: Number of messages to wait for
+        timeout: Maximum time to wait in seconds (default: 300)
+        host: RabbitMQ host (default: from environment)
+        port: RabbitMQ port (default: from environment)
+        user: RabbitMQ user (default: from environment)
+        password: RabbitMQ password (default: from environment)
+        vhost: RabbitMQ vhost (default: from environment)
+
+    Returns:
+        Dict with 'success' (bool), 'received' (int), 'messages' (list)
+
+    Raises:
+        TimeoutError: If timeout is reached before receiving all messages
+
+    Example:
+        >>> result = wait_for_completion(
+        ...     queue='bronze.completed.events',
+        ...     expected=7,
+        ...     timeout=300
+        ... )
+        >>> if result['success']:
+        ...     print(f"Received {result['received']} completion messages")
+    """
+    logger = PipelineLogger(
+        pipeline_name="olist_pipeline",
+        task_name="wait_for_completion"
+    )
+
+    # Connection parameters from environment or args
+    _host = host or os.getenv('RABBITMQ_HOST', 'rabbitmq')
+    _port = port or int(os.getenv('RABBITMQ_PORT', '5672'))
+    _user = user or os.getenv('RABBITMQ_USER', 'olist')
+    _password = password or os.getenv('RABBITMQ_PASSWORD', 'olist123')
+    _vhost = vhost or os.getenv('RABBITMQ_VHOST', 'olist_pipeline')
+
+    received_messages = []
+    start_time = time.time()
+
+    logger.info(
+        "waiting_for_completion",
+        queue=queue,
+        expected=expected,
+        timeout=timeout
+    )
+
+    try:
+        # Create dedicated connection for waiting
+        credentials = pika.PlainCredentials(_user, _password)
+        parameters = pika.ConnectionParameters(
+            host=_host,
+            port=_port,
+            virtual_host=_vhost,
+            credentials=credentials,
+            heartbeat=60,
+            blocked_connection_timeout=timeout
+        )
+        connection = pika.BlockingConnection(parameters)
+        channel = connection.channel()
+
+        # Callback to collect messages
+        def on_message(ch, method, properties, body):
+            nonlocal received_messages
+            try:
+                message = json.loads(body.decode('utf-8'))
+                received_messages.append(message)
+                ch.basic_ack(delivery_tag=method.delivery_tag)
+
+                logger.info(
+                    "completion_message_received",
+                    queue=queue,
+                    received=len(received_messages),
+                    expected=expected,
+                    dataset=message.get('dataset', 'unknown')
+                )
+
+                # Stop consuming if we have all expected messages
+                if len(received_messages) >= expected:
+                    ch.stop_consuming()
+
+            except json.JSONDecodeError as e:
+                logger.error("completion_message_parse_error", error=str(e))
+                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+
+        # Start consuming with timeout check
+        channel.basic_consume(
+            queue=queue,
+            on_message_callback=on_message,
+            auto_ack=False
+        )
+
+        # Process messages with timeout
+        while len(received_messages) < expected:
+            elapsed = time.time() - start_time
+            if elapsed >= timeout:
+                channel.stop_consuming()
+                break
+
+            # Process events with timeout
+            connection.process_data_events(time_limit=1)
+
+        # Close connection
+        connection.close()
+
+        # Check result
+        success = len(received_messages) >= expected
+        elapsed = time.time() - start_time
+
+        if success:
+            logger.info(
+                "completion_wait_success",
+                queue=queue,
+                received=len(received_messages),
+                elapsed=f"{elapsed:.2f}s"
+            )
+        else:
+            logger.warning(
+                "completion_wait_timeout",
+                queue=queue,
+                received=len(received_messages),
+                expected=expected,
+                elapsed=f"{elapsed:.2f}s"
+            )
+
+        return {
+            'success': success,
+            'received': len(received_messages),
+            'expected': expected,
+            'messages': received_messages,
+            'elapsed_seconds': elapsed
+        }
+
+    except Exception as e:
+        logger.error(
+            "completion_wait_error",
+            queue=queue,
+            error=str(e),
+            exc_info=True
+        )
+        raise
+
+
 def initialize_queues(config_path: str = "config/queues.yaml"):
     """
     Initialize all queues, exchanges, and bindings from configuration.
