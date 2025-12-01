@@ -1,11 +1,4 @@
-"""
-Bronze Layer Consumer
-
-Consumes ingestion tasks from RabbitMQ and processes CSV files into Bronze layer.
-
-Usage:
-    python -m src.orchestration.bronze_consumer
-"""
+"""Bronze Layer Consumer - Processes CSV files into Bronze layer via RabbitMQ."""
 
 import sys
 import uuid
@@ -13,7 +6,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.rabbitmq import RabbitMQConsumer, RabbitMQPublisher
@@ -25,7 +17,6 @@ class BronzeConsumer(RabbitMQConsumer):
     """Consumer for Bronze layer ingestion tasks."""
 
     def __init__(self):
-        """Initialize Bronze consumer."""
         super().__init__(queue_name="bronze.ingestion.tasks")
 
         self.ingestion = BronzeIngestion()
@@ -38,25 +29,6 @@ class BronzeConsumer(RabbitMQConsumer):
         self.logger.info("bronze_consumer_initialized")
 
     def process_message(self, message: Dict) -> bool:
-        """
-        Process Bronze ingestion message.
-
-        Message format:
-        {
-            "message_id": "uuid",
-            "timestamp": "ISO datetime",
-            "layer": "bronze",
-            "dataset": "customers",
-            "csv_file": "olist_customers_dataset.csv",
-            "action": "ingest"
-        }
-
-        Args:
-            message: Message payload
-
-        Returns:
-            bool: True if processed successfully
-        """
         dataset = message.get('dataset')
         csv_file = message.get('csv_file')
 
@@ -72,7 +44,6 @@ class BronzeConsumer(RabbitMQConsumer):
         )
 
         try:
-            # Map dataset names to CSV files if not provided
             if not csv_file:
                 csv_file_mapping = {
                     'customers': 'olist_customers_dataset.csv',
@@ -89,13 +60,11 @@ class BronzeConsumer(RabbitMQConsumer):
                 self.logger.error("unknown_dataset", dataset=dataset)
                 return False
 
-            # Execute ingestion
             start_time = datetime.now()
             result = self.ingestion.ingest_dataset(csv_file, validate=True)
             execution_time = (datetime.now() - start_time).total_seconds()
 
             if result.success:
-                # Publish completion event
                 self.publish_completion_event(
                     original_message=message,
                     dataset=dataset,
@@ -113,7 +82,6 @@ class BronzeConsumer(RabbitMQConsumer):
                 return True
 
             else:
-                # Ingestion failed
                 self.logger.error(
                     "bronze_ingestion_failed",
                     dataset=dataset,
@@ -138,16 +106,6 @@ class BronzeConsumer(RabbitMQConsumer):
         records_processed: int,
         execution_time: float
     ):
-        """
-        Publish Bronze completion event to trigger Silver layer.
-
-        Args:
-            original_message: Original ingestion message
-            dataset: Dataset name
-            csv_file: CSV file name
-            records_processed: Number of records ingested
-            execution_time: Execution time in seconds
-        """
         completion_message = {
             "message_id": str(uuid.uuid4()),
             "timestamp": datetime.now().isoformat(),
@@ -185,12 +143,9 @@ class BronzeConsumer(RabbitMQConsumer):
                 dataset=dataset,
                 error=str(e)
             )
-            # Don't fail the message processing because of this
-            # The ingestion was successful
 
 
 def main():
-    """Main entry point for Bronze consumer."""
     print("🔵 Starting Bronze Layer Consumer...")
     print("  Queue: bronze.ingestion.tasks")
     print("  Press CTRL+C to stop\n")
