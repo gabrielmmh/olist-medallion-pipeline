@@ -1,20 +1,4 @@
-"""
-Prometheus metrics management for Olist pipeline.
-
-This module provides a singleton MetricsServer that manages all Prometheus metrics
-for the data pipeline, including counters, histograms, and gauges for monitoring
-Bronze, Silver, and Gold layer operations.
-
-Usage:
-    from src.observability.metrics import MetricsServer
-
-    # Start the metrics HTTP server
-    MetricsServer.start_server(port=8000)
-
-    # Get instance and record metrics
-    metrics = MetricsServer.get_instance()
-    metrics.bronze_records_ingested.labels(dataset='customers', table='raw_customers').inc(1000)
-"""
+"""Prometheus metrics management for Olist pipeline."""
 
 import os
 import socket
@@ -24,33 +8,17 @@ from typing import Optional
 
 from prometheus_client import Counter, Histogram, Gauge, start_http_server, push_to_gateway, REGISTRY
 
-# Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
 class MetricsServer:
-    """
-    Singleton class managing Prometheus metrics and HTTP server.
-
-    This class provides a centralized location for all pipeline metrics and ensures
-    only one metrics server instance runs per process.
-
-    Attributes:
-        _instance: Singleton instance
-        _lock: Thread lock for safe initialization
-        _started: Flag indicating if server has been started
-        _enabled: Flag indicating if metrics collection is enabled
-    """
+    """Singleton class managing Prometheus metrics and HTTP server."""
 
     _instance: Optional['MetricsServer'] = None
     _lock = threading.Lock()
     _started = False
     _enabled = True
-
-    # ============================================================================
-    # BRONZE LAYER METRICS
-    # ============================================================================
 
     bronze_records_ingested = Counter(
         'olist_bronze_records_ingested_total',
@@ -89,10 +57,6 @@ class MetricsServer:
         ['dataset', 'status']
     )
 
-    # ============================================================================
-    # SILVER LAYER METRICS
-    # ============================================================================
-
     silver_records_transformed = Counter(
         'olist_silver_records_transformed_total',
         'Total records transformed in Silver layer',
@@ -123,10 +87,6 @@ class MetricsServer:
         'Total transformations executed in Silver layer',
         ['transformer', 'status']
     )
-
-    # ============================================================================
-    # GOLD LAYER METRICS
-    # ============================================================================
 
     gold_records_loaded = Counter(
         'olist_gold_records_loaded_total',
@@ -159,10 +119,6 @@ class MetricsServer:
         ['table_name', 'table_type', 'status']
     )
 
-    # ============================================================================
-    # PIPELINE-LEVEL METRICS
-    # ============================================================================
-
     pipeline_executions_total = Counter(
         'olist_pipeline_executions_total',
         'Total pipeline executions by layer',
@@ -194,10 +150,6 @@ class MetricsServer:
         ['layer']
     )
 
-    # ============================================================================
-    # SYSTEM METRICS
-    # ============================================================================
-
     metrics_server_info = Gauge(
         'olist_metrics_server_info',
         'Metrics server information (always 1)',
@@ -205,11 +157,9 @@ class MetricsServer:
     )
 
     def __init__(self):
-        """Initialize MetricsServer instance."""
         self._hostname = socket.gethostname()
         self._version = "1.0.0"
 
-        # Set server info metric
         if self._enabled:
             try:
                 self.metrics_server_info.labels(
@@ -221,14 +171,6 @@ class MetricsServer:
 
     @classmethod
     def get_instance(cls) -> 'MetricsServer':
-        """
-        Get singleton instance of MetricsServer.
-
-        Thread-safe singleton pattern implementation.
-
-        Returns:
-            MetricsServer: The singleton instance
-        """
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
@@ -237,28 +179,6 @@ class MetricsServer:
 
     @classmethod
     def start_server(cls, port: int = 8000) -> bool:
-        """
-        Start Prometheus metrics HTTP server.
-
-        Starts an HTTP server on the specified port to expose metrics for Prometheus
-        scraping. This method is idempotent - calling it multiple times will not
-        start multiple servers.
-
-        The server runs in a background thread and does not block execution.
-        If the port is already in use or metrics are disabled, the server will
-        not start, but no exception will be raised.
-
-        Args:
-            port: Port number for metrics HTTP server (default: 8000)
-
-        Returns:
-            bool: True if server started successfully, False otherwise
-
-        Example:
-            >>> MetricsServer.start_server(port=8000)
-            True
-        """
-        # Check if metrics are enabled via environment variable
         enable_metrics = os.getenv('ENABLE_METRICS', 'true').lower()
         if enable_metrics not in ('true', '1', 'yes'):
             cls._enabled = False
@@ -270,7 +190,6 @@ class MetricsServer:
                 logger.debug(f"Metrics server already started on port {port}")
                 return True
 
-            # Check if port is in use
             if cls._is_port_in_use(port):
                 logger.warning(
                     f"Port {port} is already in use. Metrics server will not start. "
@@ -280,7 +199,6 @@ class MetricsServer:
                 return False
 
             try:
-                # Start HTTP server in background thread
                 start_http_server(port)
                 cls._started = True
                 logger.info(f"✓ Metrics server started successfully on port {port}")
@@ -305,15 +223,6 @@ class MetricsServer:
 
     @staticmethod
     def _is_port_in_use(port: int) -> bool:
-        """
-        Check if a port is already in use.
-
-        Args:
-            port: Port number to check
-
-        Returns:
-            bool: True if port is in use, False otherwise
-        """
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
                 s.bind(('', port))
@@ -323,17 +232,7 @@ class MetricsServer:
 
     @classmethod
     def is_enabled(cls) -> bool:
-        """
-        Check if metrics collection is enabled.
-
-        Returns:
-            bool: True if metrics are enabled, False otherwise
-        """
         return cls._enabled
-
-    # ============================================================================
-    # HELPER METHODS FOR METRIC RECORDING
-    # ============================================================================
 
     def record_bronze_ingestion_success(
         self,
@@ -342,15 +241,6 @@ class MetricsServer:
         records_count: int,
         duration_seconds: float
     ) -> None:
-        """
-        Record successful Bronze layer ingestion.
-
-        Args:
-            dataset: Dataset name (e.g., 'customers')
-            table: Table name (e.g., 'raw_customers')
-            records_count: Number of records ingested
-            duration_seconds: Execution time in seconds
-        """
         if not self._enabled:
             return
 
@@ -367,14 +257,6 @@ class MetricsServer:
         table: str,
         error_type: str
     ) -> None:
-        """
-        Record failed Bronze layer ingestion.
-
-        Args:
-            dataset: Dataset name
-            table: Table name
-            error_type: Type of error (exception class name)
-        """
         if not self._enabled:
             return
 
@@ -397,17 +279,6 @@ class MetricsServer:
         duration_seconds: float,
         records_rejected: int = 0
     ) -> None:
-        """
-        Record successful Silver layer transformation.
-
-        Args:
-            source_table: Source table name
-            target_table: Target table name
-            transformer: Transformer name
-            records_count: Number of records transformed
-            duration_seconds: Execution time in seconds
-            records_rejected: Number of records rejected (optional)
-        """
         if not self._enabled:
             return
 
@@ -443,13 +314,6 @@ class MetricsServer:
         transformer: str,
         error_type: str
     ) -> None:
-        """
-        Record failed Silver layer transformation.
-
-        Args:
-            transformer: Transformer name
-            error_type: Type of error (exception class name)
-        """
         if not self._enabled:
             return
 
@@ -473,15 +337,6 @@ class MetricsServer:
         records_count: int,
         duration_seconds: float
     ) -> None:
-        """
-        Record successful Gold layer build.
-
-        Args:
-            table_name: Table name (e.g., 'dim_customer')
-            table_type: Type of table ('dimension' or 'fact')
-            records_count: Number of records loaded
-            duration_seconds: Execution time in seconds
-        """
         if not self._enabled:
             return
 
@@ -510,14 +365,6 @@ class MetricsServer:
         table_type: str,
         error_type: str
     ) -> None:
-        """
-        Record failed Gold layer build.
-
-        Args:
-            table_name: Table name
-            table_type: Type of table ('dimension' or 'fact')
-            error_type: Type of error (exception class name)
-        """
         if not self._enabled:
             return
 
@@ -542,15 +389,6 @@ class MetricsServer:
         duration_seconds: float,
         records_processed: int = 0
     ) -> None:
-        """
-        Record pipeline execution metrics.
-
-        Args:
-            layer: Pipeline layer ('bronze', 'silver', 'gold', or 'complete')
-            status: Execution status ('success' or 'failed')
-            duration_seconds: Execution time in seconds
-            records_processed: Total records processed (optional)
-        """
         if not self._enabled:
             return
 
@@ -572,13 +410,6 @@ class MetricsServer:
             logger.debug(f"Failed to record pipeline execution metrics: {e}")
 
     def set_pipeline_status(self, layer: str, status: int) -> None:
-        """
-        Set current pipeline status.
-
-        Args:
-            layer: Pipeline layer
-            status: Status code (0=idle, 1=running, 2=success, 3=failed)
-        """
         if not self._enabled:
             return
 
@@ -589,23 +420,6 @@ class MetricsServer:
 
     @classmethod
     def push_metrics(cls, job_name: str = 'olist_pipeline') -> bool:
-        """
-        Push all metrics to Prometheus Pushgateway.
-
-        This method should be called at the end of batch jobs (like the data pipeline)
-        to persist metrics before the container terminates. The Pushgateway acts as
-        an intermediary that stores metrics and allows Prometheus to scrape them.
-
-        Args:
-            job_name: Job identifier for grouping metrics in Pushgateway (default: 'olist_pipeline')
-
-        Returns:
-            bool: True if metrics were pushed successfully, False otherwise
-
-        Example:
-            >>> MetricsServer.push_metrics('olist_pipeline')
-            True
-        """
         if not cls._enabled:
             logger.debug("Metrics disabled, skipping push to Pushgateway")
             return False
