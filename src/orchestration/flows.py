@@ -1274,6 +1274,12 @@ if __name__ == "__main__":
     else:  # full
         result = olist_pipeline_flow()
 
+    # Push metrics to Pushgateway before exiting
+    try:
+        MetricsServer.push_metrics('olist_pipeline')
+    except Exception as e:
+        print(f"Warning: Failed to push metrics: {e}")
+
     print(f"\n{'✅' if result.get('success') else '❌'} Flow completed!\n")
 
     sys.exit(0 if result.get("success") else 1)
