@@ -1,11 +1,4 @@
-"""
-Silver Layer Transformation - Olist E-Commerce
-
-Transforms Bronze layer raw data into clean, normalized Silver layer data.
-
-Usage:
-    python -m src.transformation.transform_silver
-"""
+"""Silver Layer Transformation - Bronze to Silver data cleaning."""
 
 import sys
 from datetime import datetime
@@ -16,7 +9,6 @@ import pandas as pd
 import numpy as np
 from sqlalchemy import text
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.database import get_db
@@ -28,13 +20,11 @@ class SilverTransformer:
     """Base class for Silver layer transformations."""
 
     def __init__(self):
-        """Initialize transformer."""
         self.db = get_db()
         self.logger = PipelineLogger(
             pipeline_name="olist_pipeline", task_name="silver_transformation"
         )
 
-        # Initialize metrics (fail-safe)
         try:
             self.metrics = MetricsServer.get_instance()
         except Exception as e:
@@ -53,7 +43,6 @@ class SilverTransformer:
         status: str,
         error_message: Optional[str] = None,
     ):
-        """Log transformation metrics to database."""
         query = """
             INSERT INTO silver.transformation_log (
                 transformation_name, source_table, target_table,
@@ -86,22 +75,18 @@ class SilverTransformer:
 
 
 class CustomersTransformer(SilverTransformer):
-    """Transform customers from Bronze to Silver."""
 
     def transform(self) -> Dict:
-        """Transform customers data."""
         start_time = datetime.now()
 
         self.logger.info("Starting customers transformation")
 
         try:
-            # Read from Bronze
             df = self.db.read_sql("SELECT * FROM bronze.raw_customers;")
             records_read = len(df)
 
             self.logger.info(f"Read {records_read} customers from Bronze")
 
-            # Remove duplicates (keep first)
             initial_count = len(df)
             df = df.drop_duplicates(subset=["customer_id"], keep="first")
             duplicates_removed = initial_count - len(df)
@@ -109,18 +94,13 @@ class CustomersTransformer(SilverTransformer):
             if duplicates_removed > 0:
                 self.logger.warning(f"Removed {duplicates_removed} duplicate customers")
 
-            # Normalize zip code (format: XXXXX-XXX)
             df["customer_zip_code"] = (
                 df["customer_zip_code_prefix"].astype(str).str.zfill(5)
             )
 
-            # Standardize city names (lowercase, strip)
             df["customer_city"] = df["customer_city"].str.strip().str.lower()
-
-            # Standardize state codes (uppercase)
             df["customer_state"] = df["customer_state"].str.strip().str.upper()
 
-            # Add region mapping
             region_map = {
                 "AC": "Norte",
                 "AM": "Norte",
@@ -152,7 +132,6 @@ class CustomersTransformer(SilverTransformer):
             }
             df["customer_region"] = df["customer_state"].map(region_map)
 
-            # Select and rename columns for Silver
             df_silver = df[
                 [
                     "customer_id",
@@ -164,7 +143,6 @@ class CustomersTransformer(SilverTransformer):
                 ]
             ].copy()
 
-            # Insert into Silver (truncate first for idempotency)
             with self.db.get_connection() as conn:
                 conn.execute(text("TRUNCATE TABLE silver.customers CASCADE;"))
                 conn.commit()
@@ -184,7 +162,6 @@ class CustomersTransformer(SilverTransformer):
                 execution_time_seconds=execution_time,
             )
 
-            # Log transformation
             self.log_transformation(
                 transformation_name="customers_bronze_to_silver",
                 source_table="bronze.raw_customers",
@@ -196,7 +173,6 @@ class CustomersTransformer(SilverTransformer):
                 status="success",
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_success(
@@ -234,7 +210,6 @@ class CustomersTransformer(SilverTransformer):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_failure(
@@ -248,27 +223,22 @@ class CustomersTransformer(SilverTransformer):
 
 
 class SellersTransformer(SilverTransformer):
-    """Transform sellers from Bronze to Silver."""
 
     def transform(self) -> Dict:
-        """Transform sellers data."""
         start_time = datetime.now()
 
         self.logger.info("Starting sellers transformation")
 
         try:
-            # Read from Bronze
             df = self.db.read_sql("SELECT * FROM bronze.raw_sellers;")
             records_read = len(df)
 
-            # Normalize data
             df["seller_zip_code"] = (
                 df["seller_zip_code_prefix"].astype(str).str.zfill(5)
             )
             df["seller_city"] = df["seller_city"].str.strip().str.lower()
             df["seller_state"] = df["seller_state"].str.strip().str.upper()
 
-            # Add region
             region_map = {
                 "AC": "Norte",
                 "AM": "Norte",
@@ -310,7 +280,6 @@ class SellersTransformer(SilverTransformer):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(text("TRUNCATE TABLE silver.sellers CASCADE;"))
                 conn.commit()
@@ -340,7 +309,6 @@ class SellersTransformer(SilverTransformer):
                 f"Sellers transformation completed: {records_written} records"
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_success(
@@ -376,7 +344,6 @@ class SellersTransformer(SilverTransformer):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_failure(
@@ -390,40 +357,32 @@ class SellersTransformer(SilverTransformer):
 
 
 class ProductsTransformer(SilverTransformer):
-    """Transform products from Bronze to Silver."""
 
     def transform(self) -> Dict:
-        """Transform products data."""
         start_time = datetime.now()
 
         self.logger.info("Starting products transformation")
 
         try:
-            # Read products
             df_products = self.db.read_sql("SELECT * FROM bronze.raw_products;")
             records_read = len(df_products)
 
-            # Read category translation
             df_translation = self.db.read_sql(
                 "SELECT * FROM bronze.raw_category_translation;"
             )
 
-            # Merge with translation
             df = df_products.merge(
                 df_translation, on="product_category_name", how="left"
             )
 
-            # Calculate volume (cm³)
             df["product_volume_cm3"] = (
                 df["product_length_cm"].fillna(0)
                 * df["product_height_cm"].fillna(0)
                 * df["product_width_cm"].fillna(0)
             ).astype(int)
 
-            # Calculate weight in kg
             df["product_weight_kg"] = df["product_weight_g"].fillna(0) / 1000
 
-            # Fill missing values
             df["product_category_name"] = df["product_category_name"].fillna(
                 "uncategorized"
             )
@@ -431,7 +390,7 @@ class ProductsTransformer(SilverTransformer):
                 "product_category_name_english"
             ].fillna("uncategorized")
 
-            # Rename columns (typo in original CSV)
+            # Fix typo in original CSV column names
             df = df.rename(
                 columns={
                     "product_name_lenght": "product_name_length",
@@ -439,7 +398,6 @@ class ProductsTransformer(SilverTransformer):
                 }
             )
 
-            # Select columns for Silver
             df_silver = df[
                 [
                     "product_id",
@@ -457,7 +415,6 @@ class ProductsTransformer(SilverTransformer):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(text("TRUNCATE TABLE silver.products CASCADE;"))
                 conn.commit()
@@ -487,7 +444,6 @@ class ProductsTransformer(SilverTransformer):
                 f"Products transformation completed: {records_written} records"
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_success(
@@ -523,7 +479,6 @@ class ProductsTransformer(SilverTransformer):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_failure(
@@ -537,10 +492,8 @@ class ProductsTransformer(SilverTransformer):
 
 
 class OrdersTransformer(SilverTransformer):
-    """Transform orders from Bronze to Silver."""
 
     def transform(self) -> Dict:
-        """Transform orders data with calculated fields."""
         start_time = datetime.now()
         self.logger.info("Starting orders transformation")
 
@@ -548,7 +501,6 @@ class OrdersTransformer(SilverTransformer):
             df = self.db.read_sql("SELECT * FROM bronze.raw_orders;")
             records_read = len(df)
 
-            # Convert timestamps
             timestamp_cols = [
                 "order_purchase_timestamp",
                 "order_approved_at",
@@ -559,7 +511,6 @@ class OrdersTransformer(SilverTransformer):
             for col in timestamp_cols:
                 df[col] = pd.to_datetime(df[col], errors="coerce")
 
-            # Calculate delivery metrics
             df["days_to_carrier"] = (
                 df["order_delivered_carrier_date"] - df["order_purchase_timestamp"]
             ).dt.days
@@ -575,13 +526,11 @@ class OrdersTransformer(SilverTransformer):
 
             df["is_late_delivery"] = df["delivery_vs_estimate"] > 0
 
-            # Extract temporal features
             df["order_year"] = df["order_purchase_timestamp"].dt.year
             df["order_month"] = df["order_purchase_timestamp"].dt.month
             df["order_quarter"] = df["order_purchase_timestamp"].dt.quarter
             df["order_day_of_week"] = df["order_purchase_timestamp"].dt.dayofweek
 
-            # Select columns
             df_silver = df[
                 [
                     "order_id",
@@ -603,7 +552,6 @@ class OrdersTransformer(SilverTransformer):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(text("TRUNCATE TABLE silver.orders CASCADE;"))
                 conn.commit()
@@ -633,7 +581,6 @@ class OrdersTransformer(SilverTransformer):
                 f"Orders transformation completed: {records_written} records"
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_success(
@@ -669,7 +616,6 @@ class OrdersTransformer(SilverTransformer):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_failure(
@@ -683,10 +629,8 @@ class OrdersTransformer(SilverTransformer):
 
 
 class OrderItemsTransformer(SilverTransformer):
-    """Transform order items from Bronze to Silver."""
 
     def transform(self) -> Dict:
-        """Transform order items data."""
         start_time = datetime.now()
         self.logger.info("Starting order items transformation")
 
@@ -694,15 +638,12 @@ class OrderItemsTransformer(SilverTransformer):
             df = self.db.read_sql("SELECT * FROM bronze.raw_order_items;")
             records_read = len(df)
 
-            # Convert timestamp
             df["shipping_limit_date"] = pd.to_datetime(
                 df["shipping_limit_date"], errors="coerce"
             )
 
-            # Calculate total value
             df["total_value"] = df["price"] + df["freight_value"]
 
-            # Select columns
             df_silver = df[
                 [
                     "order_id",
@@ -716,7 +657,6 @@ class OrderItemsTransformer(SilverTransformer):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(text("TRUNCATE TABLE silver.order_items CASCADE;"))
                 conn.commit()
@@ -746,7 +686,6 @@ class OrderItemsTransformer(SilverTransformer):
                 f"Order items transformation completed: {records_written} records"
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_success(
@@ -782,7 +721,6 @@ class OrderItemsTransformer(SilverTransformer):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_failure(
@@ -796,15 +734,13 @@ class OrderItemsTransformer(SilverTransformer):
 
 
 class PaymentsTransformer(SilverTransformer):
-    """Transform payments from Bronze to Silver."""
 
     def transform(self) -> Dict:
-        """Transform payments data."""
         start_time = datetime.now()
         self.logger.info("Starting payments transformation")
 
         try:
-            # Filter directly in SQL to avoid constraint violations
+            # Filter invalid payments (value <= 0) directly in SQL
             df = self.db.read_sql(
                 """
                 SELECT * FROM bronze.raw_order_payments
@@ -824,7 +760,6 @@ class PaymentsTransformer(SilverTransformer):
                     f"Filtered {rejected_count} payments with value <= 0"
                 )
 
-            # Select columns
             df_silver = df[
                 [
                     "order_id",
@@ -835,7 +770,6 @@ class PaymentsTransformer(SilverTransformer):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(text("TRUNCATE TABLE silver.order_payments CASCADE;"))
                 conn.commit()
@@ -869,7 +803,6 @@ class PaymentsTransformer(SilverTransformer):
                 f"Payments transformation completed: {records_written} records"
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_success(
@@ -906,7 +839,6 @@ class PaymentsTransformer(SilverTransformer):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_failure(
@@ -920,10 +852,8 @@ class PaymentsTransformer(SilverTransformer):
 
 
 class ReviewsTransformer(SilverTransformer):
-    """Transform reviews from Bronze to Silver."""
 
     def transform(self) -> Dict:
-        """Transform reviews data."""
         start_time = datetime.now()
         self.logger.info("Starting reviews transformation")
 
@@ -931,7 +861,6 @@ class ReviewsTransformer(SilverTransformer):
             df = self.db.read_sql("SELECT * FROM bronze.raw_order_reviews;")
             records_read = len(df)
 
-            # Convert timestamps
             df["review_creation_date"] = pd.to_datetime(
                 df["review_creation_date"], errors="coerce"
             )
@@ -939,18 +868,14 @@ class ReviewsTransformer(SilverTransformer):
                 df["review_answer_timestamp"], errors="coerce"
             )
 
-            # Calculate fields
             df["has_comment"] = (
                 df["review_comment_title"].notna()
                 | df["review_comment_message"].notna()
             )
 
             df["comment_length"] = df["review_comment_message"].fillna("").str.len()
-
-            # Calculate days to review (needs order delivery date - will be NULL for now)
             df["days_to_review"] = None
 
-            # Select columns
             df_silver = df[
                 [
                     "review_id",
@@ -966,7 +891,6 @@ class ReviewsTransformer(SilverTransformer):
                 ]
             ].copy()
 
-            # Truncate and insert
             with self.db.get_connection() as conn:
                 conn.execute(text("TRUNCATE TABLE silver.order_reviews CASCADE;"))
                 conn.commit()
@@ -996,7 +920,6 @@ class ReviewsTransformer(SilverTransformer):
                 f"Reviews transformation completed: {records_written} records"
             )
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_success(
@@ -1032,7 +955,6 @@ class ReviewsTransformer(SilverTransformer):
                 error_message=str(e),
             )
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_silver_transformation_failure(
@@ -1046,7 +968,6 @@ class ReviewsTransformer(SilverTransformer):
 
 
 def main():
-    """Main entry point for Silver layer transformation."""
     print("\n🔄 Starting Silver Layer Transformation...\n")
 
     transformers = [
@@ -1080,7 +1001,6 @@ def main():
 
     total_time = (datetime.now() - total_start).total_seconds()
 
-    # Summary
     print("\n" + "=" * 80)
     print("  TRANSFORMATION SUMMARY")
     print("=" * 80 + "\n")
