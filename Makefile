@@ -2,7 +2,7 @@
 # Olist E-Commerce Data Pipeline - Makefile
 # ==========================================
 
-.PHONY: help setup up down restart logs clean test pipeline db-shell db-reset create-indexes validate-data
+.PHONY: help setup up down restart logs clean test pipeline db-shell db-reset create-indexes validate-data init-rabbitmq workers-up workers-down pipeline-rabbitmq
 
 # Default target
 .DEFAULT_GOAL := help
@@ -40,15 +40,16 @@ build: ## Build Docker images
 	@echo "$(BLUE)Building Docker images...$(NC)"
 	@docker compose build
 
-up: ## Start all services
+up: ## Start all services (including RabbitMQ)
 	@echo "$(BLUE)Starting services...$(NC)"
-	@docker compose up -d postgres prefect-server prefect-agent prometheus grafana
+	@docker compose up -d postgres prefect-server prefect-agent prometheus grafana rabbitmq pushgateway
 	@echo "$(GREEN)✓ Services started$(NC)"
 	@echo ""
 	@echo "$(BLUE)Access services at:$(NC)"
 	@echo "  Prefect UI:    http://localhost:4200"
 	@echo "  Grafana:       http://localhost:3000 (admin/admin123)"
 	@echo "  Prometheus:    http://localhost:9090"
+	@echo "  RabbitMQ:      http://localhost:15672 (olist/olist123)"
 	@echo "  PostgreSQL:    localhost:5432 (olist/olist123)"
 
 down: ## Stop all services
@@ -143,6 +144,33 @@ gold: ## Run Gold layer only (Prefect)
 
 shell: ## Open shell in pipeline container
 	@docker compose run --rm pipeline bash
+
+# ==========================================
+# RabbitMQ & Hybrid Pipeline
+# ==========================================
+
+init-rabbitmq: ## Initialize RabbitMQ topology (exchanges, queues, bindings)
+	@echo "$(BLUE)Initializing RabbitMQ topology...$(NC)"
+	@docker compose run --rm pipeline python scripts/init_rabbitmq.py
+	@echo "$(GREEN)✓ RabbitMQ topology initialized$(NC)"
+
+workers-up: ## Start RabbitMQ workers (bronze x3, silver x2, gold x2)
+	@echo "$(BLUE)Starting RabbitMQ workers...$(NC)"
+	@docker compose up -d bronze-worker silver-worker gold-worker
+	@echo "$(GREEN)✓ Workers started$(NC)"
+	@docker compose ps | grep worker
+
+workers-down: ## Stop RabbitMQ workers
+	@echo "$(BLUE)Stopping RabbitMQ workers...$(NC)"
+	@docker compose stop bronze-worker silver-worker gold-worker
+	@echo "$(GREEN)✓ Workers stopped$(NC)"
+
+workers-logs: ## Show workers logs
+	@docker compose logs -f bronze-worker silver-worker gold-worker
+
+pipeline-rabbitmq: ## Run hybrid pipeline (Prefect + RabbitMQ workers)
+	@echo "$(BLUE)Running hybrid pipeline (Prefect + RabbitMQ)...$(NC)"
+	@docker compose run --rm pipeline python -m src.orchestration.flows --flow rabbitmq
 
 # ==========================================
 # Development
