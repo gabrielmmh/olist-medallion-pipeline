@@ -1,12 +1,4 @@
-"""
-Pipeline Dispatcher
-
-Coordinates pipeline execution by listening to completion events and triggering
-next layer tasks when all datasets/transformations are complete.
-
-Usage:
-    python -m src.orchestration.pipeline_dispatcher
-"""
+"""Pipeline Dispatcher - Coordinates pipeline execution via RabbitMQ completion events."""
 
 import sys
 import uuid
@@ -15,7 +7,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Set
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.common.rabbitmq import RabbitMQConsumer, RabbitMQPublisher
@@ -23,21 +14,15 @@ from src.common.logger import PipelineLogger
 
 
 class PipelineDispatcher:
-    """
-    Dispatches pipeline tasks and coordinates layer transitions.
-
-    Listens to completion events and triggers next layer when all tasks complete.
-    """
+    """Dispatches pipeline tasks and coordinates layer transitions."""
 
     def __init__(self):
-        """Initialize dispatcher."""
         self.publisher = RabbitMQPublisher()
         self.logger = PipelineLogger(
             pipeline_name="olist_pipeline",
             task_name="pipeline_dispatcher"
         )
 
-        # Track completion state
         self.bronze_datasets = {
             'customers', 'sellers', 'products', 'orders',
             'order_items', 'order_payments', 'order_reviews'
@@ -51,12 +36,10 @@ class PipelineDispatcher:
             'dim_date', 'dim_location', 'dim_payment_type'
         }
 
-        # Track what's completed in current run
         self.bronze_completed: Set[str] = set()
         self.silver_completed: Set[str] = set()
         self.gold_completed: Set[str] = set()
 
-        # Consumers for different completion events
         self.bronze_consumer = None
         self.silver_consumer = None
         self.gold_consumer = None
@@ -64,19 +47,13 @@ class PipelineDispatcher:
         self.logger.info("pipeline_dispatcher_initialized")
 
     def start_pipeline(self):
-        """
-        Start pipeline by publishing Bronze ingestion tasks.
-
-        Publishes one message per dataset to bronze.ingestion.tasks queue.
-        """
+        """Publishes one message per dataset to bronze.ingestion.tasks queue."""
         self.logger.info("starting_pipeline")
 
-        # Reset completion tracking
         self.bronze_completed.clear()
         self.silver_completed.clear()
         self.gold_completed.clear()
 
-        # Publish Bronze ingestion tasks
         for dataset in self.bronze_datasets:
             message = {
                 "message_id": str(uuid.uuid4()),
@@ -104,17 +81,7 @@ class PipelineDispatcher:
         )
 
     def on_bronze_completed(self, message: Dict) -> bool:
-        """
-        Handle Bronze completion event.
-
-        When all Bronze datasets are complete, trigger Silver layer.
-
-        Args:
-            message: Bronze completion message
-
-        Returns:
-            bool: True (always acknowledge)
-        """
+        """When all Bronze datasets are complete, trigger Silver layer."""
         dataset = message.get('dataset')
         if not dataset:
             return True
@@ -136,7 +103,6 @@ class PipelineDispatcher:
         return True
 
     def trigger_silver_layer(self):
-        """Trigger Silver layer transformations."""
         self.logger.info("triggering_silver_layer")
 
         for dataset in self.silver_datasets:
@@ -167,17 +133,7 @@ class PipelineDispatcher:
         )
 
     def on_silver_completed(self, message: Dict) -> bool:
-        """
-        Handle Silver completion event.
-
-        When all Silver transformations are complete, trigger Gold layer.
-
-        Args:
-            message: Silver completion message
-
-        Returns:
-            bool: True (always acknowledge)
-        """
+        """When all Silver transformations are complete, trigger Gold layer."""
         dataset = message.get('dataset')
         if not dataset:
             return True
@@ -199,10 +155,8 @@ class PipelineDispatcher:
         return True
 
     def trigger_gold_layer(self):
-        """Trigger Gold layer dimension builds."""
         self.logger.info("triggering_gold_layer")
 
-        # First, trigger dimension builds
         for dimension in self.gold_dimensions:
             message = {
                 "message_id": str(uuid.uuid4()),
@@ -231,17 +185,7 @@ class PipelineDispatcher:
         )
 
     def on_gold_completed(self, message: Dict) -> bool:
-        """
-        Handle Gold completion event.
-
-        When all dimensions are complete, trigger fact table build.
-
-        Args:
-            message: Gold completion message
-
-        Returns:
-            bool: True (always acknowledge)
-        """
+        """When all dimensions are complete, trigger fact table build."""
         table = message.get('table')
         table_type = message.get('table_type')
 
@@ -255,24 +199,20 @@ class PipelineDispatcher:
             table=table,
             table_type=table_type,
             completed=len(self.gold_completed),
-            total=len(self.gold_dimensions) + 1  # +1 for fact
+            total=len(self.gold_dimensions) + 1
         )
 
-        # If all dimensions are complete, trigger fact table
         if self.gold_completed >= self.gold_dimensions:
-            # Check if fact is already built
             if 'fact_sales' not in self.gold_completed:
                 self.logger.info("dimensions_complete_triggering_fact")
                 self.trigger_fact_table()
 
-        # Check if everything is complete
         if self.gold_completed >= (self.gold_dimensions | {'fact_sales'}):
             self.logger.info("🎉 PIPELINE COMPLETED SUCCESSFULLY!")
 
         return True
 
     def trigger_fact_table(self):
-        """Trigger fact table build."""
         message = {
             "message_id": str(uuid.uuid4()),
             "timestamp": datetime.now().isoformat(),
@@ -295,14 +235,7 @@ class PipelineDispatcher:
         )
 
     def start_listeners(self):
-        """Start listening to completion events (blocking)."""
         self.logger.info("starting_completion_listeners")
-
-        # In a real implementation, we'd run these in separate threads
-        # For now, we'll document the approach
-
-        # This is a simplified version - in production you'd use threading
-        # or run separate processes for each consumer
 
         print("⚠️  Note: Full dispatcher requires running multiple consumers")
         print("    Run these in separate terminals:")
@@ -311,12 +244,8 @@ class PipelineDispatcher:
         print("    3. python -m src.orchestration.gold_consumer")
         print("\n    Then use this dispatcher to start the pipeline:")
 
-        # For now, just provide the start_pipeline functionality
-        # The consumers handle their own completion publishing
-
 
 def main():
-    """Main entry point."""
     import argparse
 
     parser = argparse.ArgumentParser(description="Pipeline Dispatcher")
