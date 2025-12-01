@@ -1,18 +1,9 @@
-"""
-Gold Layer Builder - Olist E-Commerce
-
-Builds complete Gold layer (Star Schema) from Silver layer data.
-Populates all dimensions first, then fact table.
-
-Usage:
-    python -m src.modeling.build_gold
-"""
+"""Gold Layer Builder - Builds Star Schema from Silver layer data."""
 
 import sys
 from datetime import datetime
 from pathlib import Path
 
-# Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.modeling.dimension_builder import (
@@ -27,7 +18,6 @@ from src.modeling.fact_builder import FactSalesBuilder
 
 
 def main():
-    """Main entry point for Gold layer build."""
     print("\n" + "=" * 80)
     print("  🌟 GOLD LAYER BUILD - OLIST E-COMMERCE STAR SCHEMA")
     print("=" * 80 + "\n")
@@ -35,9 +25,6 @@ def main():
     total_start = datetime.now()
     results = []
 
-    # ========================================
-    # Step 1: Build Dimensions
-    # ========================================
     print("\n📊 STEP 1: Building Dimensions\n")
 
     dimensions = [
@@ -54,7 +41,6 @@ def main():
         print(f"  Building {name}")
         print(f"{'─' * 80}")
 
-        # Special handling for dim_date (needs year range)
         if name == "dim_date":
             result = builder.build(start_year=2016, end_year=2020)
         else:
@@ -70,9 +56,6 @@ def main():
             error = result.get("error", "Unknown error")
             print(f"❌ {name}: FAILED - {error}")
 
-    # ========================================
-    # Step 2: Build Fact Table
-    # ========================================
     print("\n" + "=" * 80)
     print("📈 STEP 2: Building Fact Table")
     print("=" * 80 + "\n")
@@ -96,9 +79,6 @@ def main():
         error = fact_result.get("error", "Unknown error")
         print(f"❌ fact_sales: FAILED - {error}")
 
-    # ========================================
-    # Summary
-    # ========================================
     total_time = (datetime.now() - total_start).total_seconds()
 
     print("\n" + "=" * 80)
