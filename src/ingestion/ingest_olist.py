@@ -1,12 +1,4 @@
-"""
-Bronze Layer Ingestion Module - Olist E-Commerce
-
-Ingests raw CSV files from the Olist dataset into PostgreSQL bronze schema.
-Performs validation and logging of the ingestion process.
-
-Usage:
-    python -m src.ingestion.ingest_olist
-"""
+"""Bronze Layer Ingestion - Ingests raw CSV files into PostgreSQL bronze schema."""
 
 import sys
 from datetime import datetime
@@ -24,8 +16,6 @@ from src.observability.metrics import MetricsServer
 
 
 class IngestionResult(BaseModel):
-    """Result of a dataset ingestion."""
-
     dataset_name: str
     success: bool
     records_read: int = 0
@@ -39,7 +29,6 @@ class IngestionResult(BaseModel):
 class BronzeIngestion:
     """Handles ingestion of raw data into Bronze layer."""
 
-    # Mapping of CSV files to database tables and dataset names
     DATASET_MAPPINGS = {
         "olist_customers_dataset.csv": {
             "table": "raw_customers",
@@ -80,16 +69,6 @@ class BronzeIngestion:
     }
 
     def __init__(self, data_dir: Path = Path("data/raw")):
-        """
-        Initialize Bronze layer ingestion.
-
-        Args:
-            data_dir: Directory containing raw CSV files
-
-        Example:
-            >>> ingestion = BronzeIngestion(Path("data/raw"))
-            >>> results = ingestion.ingest_all()
-        """
         self.data_dir = data_dir
         self.db = get_db()
         self.logger = PipelineLogger(
@@ -97,7 +76,6 @@ class BronzeIngestion:
             task_name="bronze_ingestion",
         )
 
-        # Initialize metrics (fail-safe)
         try:
             self.metrics = MetricsServer.get_instance()
         except Exception as e:
@@ -105,16 +83,6 @@ class BronzeIngestion:
             self.metrics = None
 
     def validate_csv(self, file_path: Path, dataset_name: str) -> ValidationResult:
-        """
-        Validate a CSV file before ingestion.
-
-        Args:
-            file_path: Path to CSV file
-            dataset_name: Name of the dataset
-
-        Returns:
-            ValidationResult with validation status
-        """
         self.logger.info(
             "validating_csv",
             file=str(file_path),
@@ -145,19 +113,8 @@ class BronzeIngestion:
         return result
 
     def read_csv(self, file_path: Path, dataset_name: str = None) -> pd.DataFrame:
-        """
-        Read CSV file into pandas DataFrame.
-
-        Args:
-            file_path: Path to CSV file
-            dataset_name: Name of the dataset (for special handling)
-
-        Returns:
-            pandas DataFrame
-        """
         self.logger.info("reading_csv", file=str(file_path))
 
-        # Read CSV with appropriate settings
         df = pd.read_csv(
             file_path,
             encoding="utf-8",
@@ -166,9 +123,7 @@ class BronzeIngestion:
 
         initial_rows = len(df)
 
-        # Handle duplicates for specific datasets
         if dataset_name == "order_reviews":
-            # Remove duplicate review_ids (keep first occurrence)
             duplicates_count = df.duplicated(subset=["review_id"], keep="first").sum()
             if duplicates_count > 0:
                 self.logger.warning(
@@ -187,7 +142,6 @@ class BronzeIngestion:
                         ).inc(duplicates_count)
                     except Exception:
                         pass
-
                 df = df.drop_duplicates(subset=["review_id"], keep="first")
 
         self.logger.info(
@@ -206,17 +160,6 @@ class BronzeIngestion:
         table_name: str,
         dataset_name: str,
     ) -> int:
-        """
-        Insert DataFrame into Bronze table.
-
-        Args:
-            df: pandas DataFrame to insert
-            table_name: Target table name
-            dataset_name: Name of the dataset
-
-        Returns:
-            Number of rows inserted
-        """
         self.logger.info(
             "inserting_to_database",
             table=f"bronze.{table_name}",
@@ -224,16 +167,13 @@ class BronzeIngestion:
         )
 
         try:
-            # Use smaller chunks for tables with large text fields
-            # to avoid PostgreSQL parameter limit (32767)
+            # Use smaller chunks for tables with large text fields to avoid PostgreSQL parameter limit
             chunksize = 100 if table_name == "raw_order_reviews" else 1000
 
-            # Truncate table first for idempotency (same pattern as Silver/Gold)
             with self.db.get_connection() as conn:
                 conn.execute(text(f"TRUNCATE TABLE bronze.{table_name} CASCADE;"))
                 conn.commit()
 
-            # Insert with append after truncate
             rows_inserted = self.db.insert_dataframe(
                 df=df,
                 table_name=table_name,
@@ -248,7 +188,6 @@ class BronzeIngestion:
                 rows_inserted=rows_inserted,
             )
 
-            # Record ingestion metrics
             if self.metrics:
                 try:
                     self.metrics.bronze_records_ingested.labels(
@@ -273,19 +212,8 @@ class BronzeIngestion:
         csv_file: str,
         validate: bool = True,
     ) -> IngestionResult:
-        """
-        Ingest a single dataset from CSV to Bronze layer.
-
-        Args:
-            csv_file: Name of the CSV file
-            validate: Whether to validate data before insertion
-
-        Returns:
-            IngestionResult with ingestion metrics
-        """
         start_time = datetime.now()
 
-        # Get mapping
         mapping = self.DATASET_MAPPINGS.get(csv_file)
         if not mapping:
             return IngestionResult(
@@ -306,14 +234,12 @@ class BronzeIngestion:
         result = IngestionResult(dataset_name=dataset_name, success=False)
 
         try:
-            # Check if file exists
             file_path = self.data_dir / csv_file
             if not file_path.exists():
                 result.error_message = f"File not found: {file_path}"
                 self.logger.error("file_not_found", file=str(file_path))
                 return result
 
-            # Validate CSV (optional)
             if validate:
                 validation_result = self.validate_csv(file_path, dataset_name)
                 result.validation_errors = validation_result.errors
@@ -323,22 +249,17 @@ class BronzeIngestion:
                     result.error_message = "Validation failed"
                     return result
 
-            # Read CSV
             df = self.read_csv(file_path, dataset_name=dataset_name)
             result.records_read = len(df)
 
-            # Insert to database
             rows_inserted = self.insert_to_database(df, table_name, dataset_name)
             result.records_inserted = rows_inserted
 
-            # Success!
             result.success = True
 
-            # Calculate execution time
             execution_time = (datetime.now() - start_time).total_seconds()
             result.execution_time_seconds = execution_time
 
-            # Record success metrics
             if self.metrics:
                 try:
                     self.metrics.record_bronze_ingestion_success(
@@ -362,7 +283,6 @@ class BronzeIngestion:
             result.error_message = str(e)
             result.success = False
 
-            # Record failure metrics
             if self.metrics:
                 try:
                     self.metrics.record_bronze_ingestion_failure(
@@ -386,21 +306,6 @@ class BronzeIngestion:
         validate: bool = True,
         stop_on_error: bool = False,
     ) -> Tuple[List[IngestionResult], Dict[str, int]]:
-        """
-        Ingest all datasets from CSV files to Bronze layer.
-
-        Args:
-            validate: Whether to validate data before insertion
-            stop_on_error: Whether to stop on first error
-
-        Returns:
-            Tuple of (list of IngestionResults, summary metrics)
-
-        Example:
-            >>> ingestion = BronzeIngestion()
-            >>> results, summary = ingestion.ingest_all()
-            >>> print(f"Successful: {summary['successful']}/{summary['total']}")
-        """
         self.logger.log_execution_start(
             total_datasets=len(self.DATASET_MAPPINGS),
             validate=validate,
@@ -409,7 +314,6 @@ class BronzeIngestion:
         results = []
         start_time = datetime.now()
 
-        # Process each dataset
         for csv_file in self.DATASET_MAPPINGS.keys():
             result = self.ingest_dataset(csv_file, validate=validate)
             results.append(result)
@@ -422,7 +326,6 @@ class BronzeIngestion:
                 )
                 break
 
-        # Calculate summary metrics
         summary = {
             "total": len(results),
             "successful": sum(1 for r in results if r.success),
@@ -444,13 +347,6 @@ class BronzeIngestion:
         return results, summary
 
     def print_summary(self, results: List[IngestionResult], summary: Dict):
-        """
-        Print a formatted summary of ingestion results.
-
-        Args:
-            results: List of IngestionResults
-            summary: Summary metrics dictionary
-        """
         print("\n" + "=" * 80)
         print("BRONZE LAYER INGESTION SUMMARY")
         print("=" * 80)
@@ -485,23 +381,18 @@ class BronzeIngestion:
 
 
 def main():
-    """Main entry point for Bronze layer ingestion."""
     print("\n🚀 Starting Bronze Layer Ingestion...\n")
 
     try:
-        # Initialize ingestion
         ingestion = BronzeIngestion(data_dir=Path("data/raw"))
 
-        # Run ingestion
         results, summary = ingestion.ingest_all(
             validate=True,
             stop_on_error=False,
         )
 
-        # Print summary
         ingestion.print_summary(results, summary)
 
-        # Exit with appropriate code
         if summary["failed"] > 0:
             print("❌ Ingestion completed with errors!")
             sys.exit(1)
